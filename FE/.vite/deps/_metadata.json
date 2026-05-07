@@ -1,0 +1,284 @@
+{
+  "hash": "b1b8bdb9",
+  "configHash": "ad632f11",
+  "lockfileHash": "5f70b1aa",
+  "browserHash": "7031c4d8",
+  "optimized": {
+    "@mui/icons-material/AccessTime": {
+      "src": "../../node_modules/@mui/icons-material/esm/AccessTime.js",
+      "file": "@mui_icons-material_AccessTime.js",
+      "fileHash": "0286eaf2",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Add": {
+      "src": "../../node_modules/@mui/icons-material/esm/Add.js",
+      "file": "@mui_icons-material_Add.js",
+      "fileHash": "6944274d",
+      "needsInterop": false
+    },
+    "@mui/icons-material/AttachFile": {
+      "src": "../../node_modules/@mui/icons-material/esm/AttachFile.js",
+      "file": "@mui_icons-material_AttachFile.js",
+      "fileHash": "97a84cb4",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Chat": {
+      "src": "../../node_modules/@mui/icons-material/esm/Chat.js",
+      "file": "@mui_icons-material_Chat.js",
+      "fileHash": "22e1e0c6",
+      "needsInterop": false
+    },
+    "@mui/icons-material/CloudUpload": {
+      "src": "../../node_modules/@mui/icons-material/esm/CloudUpload.js",
+      "file": "@mui_icons-material_CloudUpload.js",
+      "fileHash": "55cb0f04",
+      "needsInterop": false
+    },
+    "@mui/icons-material/ContentCopy": {
+      "src": "../../node_modules/@mui/icons-material/esm/ContentCopy.js",
+      "file": "@mui_icons-material_ContentCopy.js",
+      "fileHash": "8a6c6dff",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Dashboard": {
+      "src": "../../node_modules/@mui/icons-material/esm/Dashboard.js",
+      "file": "@mui_icons-material_Dashboard.js",
+      "fileHash": "b9dbd504",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Delete": {
+      "src": "../../node_modules/@mui/icons-material/esm/Delete.js",
+      "file": "@mui_icons-material_Delete.js",
+      "fileHash": "c6e50e99",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Description": {
+      "src": "../../node_modules/@mui/icons-material/esm/Description.js",
+      "file": "@mui_icons-material_Description.js",
+      "fileHash": "2b3a0409",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Edit": {
+      "src": "../../node_modules/@mui/icons-material/esm/Edit.js",
+      "file": "@mui_icons-material_Edit.js",
+      "fileHash": "736bd14e",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Facebook": {
+      "src": "../../node_modules/@mui/icons-material/esm/Facebook.js",
+      "file": "@mui_icons-material_Facebook.js",
+      "fileHash": "4c490375",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Forum": {
+      "src": "../../node_modules/@mui/icons-material/esm/Forum.js",
+      "file": "@mui_icons-material_Forum.js",
+      "fileHash": "7e7f4f29",
+      "needsInterop": false
+    },
+    "@mui/icons-material/GitHub": {
+      "src": "../../node_modules/@mui/icons-material/esm/GitHub.js",
+      "file": "@mui_icons-material_GitHub.js",
+      "fileHash": "b9b229cd",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Google": {
+      "src": "../../node_modules/@mui/icons-material/esm/Google.js",
+      "file": "@mui_icons-material_Google.js",
+      "fileHash": "e95dfb10",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Home": {
+      "src": "../../node_modules/@mui/icons-material/esm/Home.js",
+      "file": "@mui_icons-material_Home.js",
+      "fileHash": "f372b61b",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Image": {
+      "src": "../../node_modules/@mui/icons-material/esm/Image.js",
+      "file": "@mui_icons-material_Image.js",
+      "fileHash": "60694bab",
+      "needsInterop": false
+    },
+    "@mui/icons-material/ImageSearch": {
+      "src": "../../node_modules/@mui/icons-material/esm/ImageSearch.js",
+      "file": "@mui_icons-material_ImageSearch.js",
+      "fileHash": "cf4fed6a",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Lock": {
+      "src": "../../node_modules/@mui/icons-material/esm/Lock.js",
+      "file": "@mui_icons-material_Lock.js",
+      "fileHash": "c1e198de",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Logout": {
+      "src": "../../node_modules/@mui/icons-material/esm/Logout.js",
+      "file": "@mui_icons-material_Logout.js",
+      "fileHash": "f9c25793",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Menu": {
+      "src": "../../node_modules/@mui/icons-material/esm/Menu.js",
+      "file": "@mui_icons-material_Menu.js",
+      "fileHash": "34fcc04d",
+      "needsInterop": false
+    },
+    "@mui/icons-material/MenuOpen": {
+      "src": "../../node_modules/@mui/icons-material/esm/MenuOpen.js",
+      "file": "@mui_icons-material_MenuOpen.js",
+      "fileHash": "cc4a8afb",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Notifications": {
+      "src": "../../node_modules/@mui/icons-material/esm/Notifications.js",
+      "file": "@mui_icons-material_Notifications.js",
+      "fileHash": "8cdb86e4",
+      "needsInterop": false
+    },
+    "@mui/icons-material/People": {
+      "src": "../../node_modules/@mui/icons-material/esm/People.js",
+      "file": "@mui_icons-material_People.js",
+      "fileHash": "fb98c68d",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Person": {
+      "src": "../../node_modules/@mui/icons-material/esm/Person.js",
+      "file": "@mui_icons-material_Person.js",
+      "fileHash": "546cb828",
+      "needsInterop": false
+    },
+    "@mui/icons-material/PersonAdd": {
+      "src": "../../node_modules/@mui/icons-material/esm/PersonAdd.js",
+      "file": "@mui_icons-material_PersonAdd.js",
+      "fileHash": "69d0fe85",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Refresh": {
+      "src": "../../node_modules/@mui/icons-material/esm/Refresh.js",
+      "file": "@mui_icons-material_Refresh.js",
+      "fileHash": "72651f90",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Save": {
+      "src": "../../node_modules/@mui/icons-material/esm/Save.js",
+      "file": "@mui_icons-material_Save.js",
+      "fileHash": "deb5cfcf",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Search": {
+      "src": "../../node_modules/@mui/icons-material/esm/Search.js",
+      "file": "@mui_icons-material_Search.js",
+      "fileHash": "30b5fc14",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Security": {
+      "src": "../../node_modules/@mui/icons-material/esm/Security.js",
+      "file": "@mui_icons-material_Security.js",
+      "fileHash": "ef26ee17",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Send": {
+      "src": "../../node_modules/@mui/icons-material/esm/Send.js",
+      "file": "@mui_icons-material_Send.js",
+      "fileHash": "8c3abe63",
+      "needsInterop": false
+    },
+    "@mui/icons-material/Settings": {
+      "src": "../../node_modules/@mui/icons-material/esm/Settings.js",
+      "file": "@mui_icons-material_Settings.js",
+      "fileHash": "ef685c83",
+      "needsInterop": false
+    },
+    "@mui/icons-material/SmartToy": {
+      "src": "../../node_modules/@mui/icons-material/esm/SmartToy.js",
+      "file": "@mui_icons-material_SmartToy.js",
+      "fileHash": "52f2923d",
+      "needsInterop": false
+    },
+    "@mui/icons-material/UploadFile": {
+      "src": "../../node_modules/@mui/icons-material/esm/UploadFile.js",
+      "file": "@mui_icons-material_UploadFile.js",
+      "fileHash": "6578698c",
+      "needsInterop": false
+    },
+    "@mui/material": {
+      "src": "../../node_modules/@mui/material/esm/index.js",
+      "file": "@mui_material.js",
+      "fileHash": "221814a2",
+      "needsInterop": false
+    },
+    "@mui/material/CssBaseline": {
+      "src": "../../node_modules/@mui/material/esm/CssBaseline/index.js",
+      "file": "@mui_material_CssBaseline.js",
+      "fileHash": "a79f46f4",
+      "needsInterop": false
+    },
+    "@mui/material/styles": {
+      "src": "../../node_modules/@mui/material/esm/styles/index.js",
+      "file": "@mui_material_styles.js",
+      "fileHash": "5535bf1a",
+      "needsInterop": false
+    },
+    "axios": {
+      "src": "../../node_modules/axios/index.js",
+      "file": "axios.js",
+      "fileHash": "71948bd6",
+      "needsInterop": false
+    },
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "c661b2b6",
+      "needsInterop": true
+    },
+    "react-router-dom": {
+      "src": "../../node_modules/react-router-dom/dist/index.mjs",
+      "file": "react-router-dom.js",
+      "fileHash": "763de8eb",
+      "needsInterop": false
+    },
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "275fc381",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "318625d3",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "CssBaseline-6QBQOqdz": {
+      "file": "CssBaseline-6QBQOqdz.js",
+      "isDynamicEntry": false
+    },
+    "DefaultPropsProvider-oDP4YMF7": {
+      "file": "DefaultPropsProvider-oDP4YMF7.js",
+      "isDynamicEntry": false
+    },
+    "chunk-CaR5F9JI": {
+      "file": "chunk-CaR5F9JI.js",
+      "isDynamicEntry": false
+    },
+    "createSvgIcon-T6W4Dpp4": {
+      "file": "createSvgIcon-T6W4Dpp4.js",
+      "isDynamicEntry": false
+    },
+    "react-dom-DVUu02wu": {
+      "file": "react-dom-DVUu02wu.js",
+      "isDynamicEntry": false
+    },
+    "styled-BcxrSeJX": {
+      "file": "styled-BcxrSeJX.js",
+      "isDynamicEntry": false
+    },
+    "styles-C3eYMYub": {
+      "file": "styles-C3eYMYub.js",
+      "isDynamicEntry": false
+    }
+  }
+}
