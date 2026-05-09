@@ -22,12 +22,79 @@ from rag_config import llm_utils_rag_config
 load_dotenv()
 
 
+# ── Provider configuration ─────────────────────────────────────────────────
+# Base URLs for OpenAI-compatible providers
+PROVIDER_BASE_URLS = {
+    "qwen": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+}
+
+
+def _create_llm(provider: str, model_id: str, api_key: str, temperature: float = 0.7):
+    """Factory: create the appropriate LangChain chat model for a provider.
+
+    Supports: openai, google, anthropic, qwen, ollama.
+    Falls back to ChatOpenAI for unknown providers.
+    """
+    if provider == "google":
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            return ChatGoogleGenerativeAI(
+                model=model_id,
+                temperature=temperature,
+                google_api_key=api_key,
+            )
+        except ImportError:
+            logger.warning("langchain-google-genai not installed, falling back to ChatOpenAI")
+            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
+
+    if provider == "anthropic":
+        try:
+            from langchain_anthropic import ChatAnthropic
+            return ChatAnthropic(
+                model=model_id,
+                temperature=temperature,
+                anthropic_api_key=api_key,
+            )
+        except ImportError:
+            logger.warning("langchain-anthropic not installed, falling back to ChatOpenAI")
+            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
+
+    if provider == "ollama":
+        try:
+            from langchain_ollama import ChatOllama
+            return ChatOllama(
+                model=model_id,
+                temperature=temperature,
+            )
+        except ImportError:
+            logger.warning("langchain-ollama not installed, falling back to ChatOpenAI")
+            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
+
+    if provider == "qwen":
+        base_url = PROVIDER_BASE_URLS.get("qwen")
+        return ChatOpenAI(
+            model=model_id,
+            temperature=temperature,
+            api_key=api_key,
+            base_url=base_url,
+        )
+
+    # Default: OpenAI or any OpenAI-compatible provider
+    return ChatOpenAI(
+        model=model_id,
+        temperature=temperature,
+        api_key=api_key,
+    )
+
+
 class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     collection_name: Optional[str]  # per-thread RAG collection (= thread_id)
     has_rag_files: bool  # whether the thread has indexed files
-    api_key: Optional[str]  # per-user OpenAI API key
+    api_key: Optional[str]  # per-user API key for the selected provider
     uploaded_file_names: Optional[list]  # file names in the thread
+    model_name: Optional[str]  # user-selected LLM model override
+    provider: Optional[str]  # LLM provider: "openai", "google", "anthropic", etc.
 
 
 def _make_rag_plugin(api_key: str) -> RAGPlugin:
@@ -258,35 +325,27 @@ class ChatAgent:
 
         full_messages.extend(trimmed_messages)
 
-        # Build LLM with user's own API key
-        model = ChatOpenAI(
-            model="gpt-4o-mini",
-            temperature=0.7,
+        # Build LLM with user's own API key and config (multi-provider)
+        llm_config = llm_utils_rag_config.get("llm", {})
+        openai_config = llm_config.get("openai", {})
+
+        # Resolve provider and model
+        provider = state.get("provider") or "openai"
+        selected_model = state.get("model_name") or openai_config.get("model", "gpt-4o-mini")
+        temperature = openai_config.get("temperature", 0.7)
+
+        model = _create_llm(
+            provider=provider,
+            model_id=selected_model,
             api_key=api_key,
+            temperature=temperature,
         )
 
         if has_rag_files and collection_name:
             rag_plugin = _make_rag_plugin(api_key)
             rag_query_tool = RAGQueryTool(rag_plugin=rag_plugin)
             # Override _arun to always inject vs_id=[thread_id] for thread-scoped retrieval
-            # original_arun = rag_query_tool._arun
 
-            # async def scoped_arun(
-            #     query,
-            #     collection_name=collection_name,
-            #     vs_id=None,
-            #     file_name="",
-            #     **kwargs,
-            # ):
-            #     return await original_arun(
-            #         query=query,
-            #         collection_name=collection_name,
-            #         vs_id=[collection_name],
-            #         file_name=file_name,
-            #         **kwargs,
-            #     )
-
-            # rag_query_tool._arun = scoped_arun
             model = model.bind_tools([rag_query_tool])
 
         response = await model.ainvoke(full_messages)
@@ -307,27 +366,46 @@ class ChatAgent:
     ) -> Dict[str, Any]:
         """Index a file into the thread's RAG collection using the user's API key."""
         from llm_utils_rag.utils.models import File as FileContext
+        from .media_processor import process_media_for_rag
 
         rag_plugin = _make_rag_plugin(api_key)
+        
+        # Check if it's an image or audio and process it first
+        temp_text_file = None
+        target_file_url = file_url
+        
+        try:
+            temp_text_file = await process_media_for_rag(file_url, file_name, api_key)
+            if temp_text_file:
+                # If processed, we now pass the local text file to RAG
+                target_file_url = temp_text_file
+                logger.info(f"Media '{file_name}' processed into temporary text file: {temp_text_file}")
+                
+            context = FileContext(
+                documents_path=target_file_url,
+                documents_name=file_name,
+                collection_name=thread_id,
+                metadata={
+                    "thread_id": thread_id,
+                    "filename": file_name,
+                    "vs_id": thread_id,
+                },
+            )
 
-        context = FileContext(
-            documents_path=file_url,
-            documents_name=file_name,
-            collection_name=thread_id,
-            metadata={
-                "thread_id": thread_id,
-                "filename": file_name,
-                "vs_id": thread_id,
-            },
-        )
-
-        logger.info(f"RAG: indexing '{file_name}' into collection '{thread_id}'")
-        result = await rag_plugin.arun({"action": "index", "context": context})
-        logger.info(
-            f"RAG index result for '{file_name}': status={result.get('status')}, "
-            f"chunks={result.get('indexed_documents', 0)}"
-        )
-        return result
+            logger.info(f"RAG: indexing '{file_name}' into collection '{thread_id}'")
+            result = await rag_plugin.arun({"action": "index", "context": context})
+            logger.info(
+                f"RAG index result for '{file_name}': status={result.get('status')}, "
+                f"chunks={result.get('indexed_documents', 0)}"
+            )
+            return result
+            
+        finally:
+            if temp_text_file and os.path.exists(temp_text_file):
+                try:
+                    os.remove(temp_text_file)
+                except OSError as e:
+                    logger.error(f"Failed to remove temporary file {temp_text_file}: {e}")
 
     async def stream_chat(
         self,
@@ -337,6 +415,8 @@ class ChatAgent:
         config: Dict[str, Any] = None,
         has_rag_files: bool = False,
         uploaded_file_names: list = None,
+        model_name: str = None,
+        provider: str = "openai",
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """Stream chat response using LangGraph's astream_events with checkpointing."""
 
@@ -346,6 +426,8 @@ class ChatAgent:
             "collection_name": thread_id if has_rag_files else "",
             "api_key": api_key,
             "uploaded_file_names": uploaded_file_names or [],
+            "model_name": model_name,
+            "provider": provider,
         }
 
         if not config:
@@ -371,12 +453,12 @@ class ChatAgent:
             app = self.graph.compile(checkpointer=checkpointer)
             logger.debug("Graph compiled with fresh checkpointer")
 
+            sources = []  # Collect RAG source filenames
+
             async for event in app.astream_events(
                 user_message,
                 config=config,
                 version="v2",
-                include_names=["agent"],
-                include_types=["chat_model"],
             ):
                 event_type = event.get("event")
 
@@ -392,7 +474,38 @@ class ChatAgent:
                                 "thread_id": thread_id,
                             }
 
+                # Capture tool outputs to extract source file references
+                elif event_type == "on_tool_end":
+                    tool_output = event.get("data", {}).get("output")
+                    if tool_output and isinstance(tool_output, dict):
+                        # RAGQueryTool returns {status, query, answer, collection_name}
+                        if tool_output.get("status") == "success":
+                            answer = tool_output.get("answer", "")
+                            # Extract file names from the uploaded_file_names if available
+                            if uploaded_file_names:
+                                sources = list(set(uploaded_file_names))
+                    elif tool_output and isinstance(tool_output, str):
+                        # ToolMessage content is a string
+                        try:
+                            import json as _json
+                            parsed = _json.loads(tool_output)
+                            if isinstance(parsed, dict) and parsed.get("status") == "success":
+                                if uploaded_file_names:
+                                    sources = list(set(uploaded_file_names))
+                        except (ValueError, TypeError):
+                            pass
+
             logger.info(f"Chat stream completed for thread {thread_id}")
+
+            # Emit sources metadata before the end signal if any RAG sources were found
+            if sources:
+                yield {
+                    "type": "sources",
+                    "content": "",
+                    "thread_id": thread_id,
+                    "metadata": {"sources": sources},
+                }
+
             yield {"type": "end", "content": "", "thread_id": thread_id}
 
         except Exception as e:

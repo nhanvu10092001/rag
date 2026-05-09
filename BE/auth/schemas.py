@@ -1,7 +1,10 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from pydantic import BaseModel, EmailStr, Field, validator
+from typing import Optional, List
 from uuid import UUID
 from datetime import datetime
+
+# Supported API key providers
+SUPPORTED_PROVIDERS = ["openai", "google", "anthropic", "qwen"]
 
 
 # ==================== Request Schemas ====================
@@ -52,7 +55,7 @@ class MessageResponse(BaseModel):
     message: str
 
 
-# ==================== User Settings Schemas ====================
+# ==================== User Settings Schemas (Legacy — backward compat) ======
 class UserSettingsUpdate(BaseModel):
     openai_api_key: Optional[str] = None
 
@@ -60,4 +63,27 @@ class UserSettingsUpdate(BaseModel):
 class UserSettingsResponse(BaseModel):
     openai_api_key_masked: Optional[str] = None
     has_openai_key: bool = False
+
+
+# ==================== Multi-Provider API Key Schemas ====================
+class ApiKeySetRequest(BaseModel):
+    api_key: str = Field(..., min_length=1, max_length=500)
+
+    @validator("api_key")
+    def api_key_not_empty(cls, v):
+        if not v.strip():
+            raise ValueError("API key cannot be empty")
+        return v.strip()
+
+
+class ApiKeyResponse(BaseModel):
+    provider: str
+    provider_name: str
+    masked_key: Optional[str] = None
+    is_active: bool = True
+    has_key: bool = False
+
+
+class ApiKeyListResponse(BaseModel):
+    keys: List[ApiKeyResponse]
 

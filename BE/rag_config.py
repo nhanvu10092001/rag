@@ -52,8 +52,8 @@ def load_rag_config() -> dict:
         with open(config_path, "r") as f:
             config = yaml.safe_load(f)
     except FileNotFoundError:
-        logger.error(f"RAG config file not found: {config_path}")
-        raise
+        logger.error(f"RAG config file not found: {config_path}. Falling back to empty configuration.")
+        config = {}
 
     # Resolve ${ENV_VAR} placeholders throughout the config tree
     config = _resolve_env_vars(config)

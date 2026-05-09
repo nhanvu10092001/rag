@@ -1,15 +1,28 @@
 import { useState, useEffect } from "react";
 import {
   Card, Typography, Box, TextField, Button, Alert, Grid, Avatar, Divider,
-  InputAdornment, IconButton,
+  InputAdornment, IconButton, Chip, Collapse,
 } from "@mui/material";
 import SaveIcon from "@mui/icons-material/Save";
 import LockIcon from "@mui/icons-material/Lock";
 import KeyIcon from "@mui/icons-material/Key";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import CancelIcon from "@mui/icons-material/Cancel";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import { authApi } from "../api/authApi";
 import { useAuth } from "../context/AuthContext";
+
+// Provider config with colors and icons
+const PROVIDER_CONFIG = {
+  openai: { name: "OpenAI", color: "#10a37f", gradient: "linear-gradient(195deg, #10a37f, #0d8c6d)", placeholder: "sk-proj-..." },
+  google: { name: "Google (Gemini)", color: "#4285F4", gradient: "linear-gradient(195deg, #4285F4, #2b6cb0)", placeholder: "AIza..." },
+  anthropic: { name: "Anthropic (Claude)", color: "#d97757", gradient: "linear-gradient(195deg, #d97757, #c05a3c)", placeholder: "sk-ant-..." },
+  qwen: { name: "Alibaba (Qwen)", color: "#ff6a00", gradient: "linear-gradient(195deg, #ff6a00, #e05500)", placeholder: "sk-..." },
+};
 
 export default function Profile() {
   const { user, fetchUser } = useAuth();
@@ -19,20 +32,22 @@ export default function Profile() {
   const [passwordMsg, setPasswordMsg] = useState({ type: "", text: "" });
   const [loading, setLoading] = useState(false);
 
-  // ── OpenAI API Key state ─────────────────────────────────────────────────
-  const [apiKeyForm, setApiKeyForm] = useState({ openai_api_key: "" });
-  const [apiKeyMsg, setApiKeyMsg] = useState({ type: "", text: "" });
-  const [apiKeyMasked, setApiKeyMasked] = useState(null);
-  const [hasApiKey, setHasApiKey] = useState(false);
-  const [showKey, setShowKey] = useState(false);
-  const [apiKeyLoading, setApiKeyLoading] = useState(false);
+  // ── Multi-Provider API Key state ────────────────────────────────────────
+  const [apiKeys, setApiKeys] = useState([]);
+  const [keyForms, setKeyForms] = useState({});  // { provider: "key_value" }
+  const [keyMsgs, setKeyMsgs] = useState({});    // { provider: { type, text } }
+  const [showKeys, setShowKeys] = useState({});   // { provider: true/false }
+  const [keyLoading, setKeyLoading] = useState({});
+  const [expandedProvider, setExpandedProvider] = useState(null);
 
-  useEffect(() => {
-    authApi.getSettings().then((res) => {
-      setApiKeyMasked(res.data.openai_api_key_masked);
-      setHasApiKey(res.data.has_openai_key);
-    }).catch(() => {});
-  }, []);
+  useEffect(() => { loadApiKeys(); }, []);
+
+  const loadApiKeys = async () => {
+    try {
+      const res = await authApi.getApiKeys();
+      setApiKeys(res.data.keys || []);
+    } catch { /* ignore */ }
+  };
 
   const handleProfileSave = async () => {
     setLoading(true); setProfileMsg({ type: "", text: "" });
@@ -56,30 +71,38 @@ export default function Profile() {
     } finally { setLoading(false); }
   };
 
-  const handleApiKeySave = async () => {
-    setApiKeyLoading(true); setApiKeyMsg({ type: "", text: "" });
+  const handleApiKeySave = async (provider) => {
+    const key = keyForms[provider];
+    if (!key?.trim()) return;
+    setKeyLoading((p) => ({ ...p, [provider]: true }));
+    setKeyMsgs((p) => ({ ...p, [provider]: { type: "", text: "" } }));
     try {
-      const res = await authApi.updateSettings({ openai_api_key: apiKeyForm.openai_api_key });
-      setApiKeyMasked(res.data.openai_api_key_masked);
-      setHasApiKey(res.data.has_openai_key);
-      setApiKeyForm({ openai_api_key: "" });
-      setApiKeyMsg({ type: "success", text: "API key saved successfully!" });
+      await authApi.setApiKey(provider, key.trim());
+      setKeyForms((p) => ({ ...p, [provider]: "" }));
+      setKeyMsgs((p) => ({ ...p, [provider]: { type: "success", text: "API key saved!" } }));
+      await loadApiKeys();
     } catch (err) {
-      setApiKeyMsg({ type: "error", text: err.response?.data?.detail || "Failed to save API key" });
-    } finally { setApiKeyLoading(false); }
+      setKeyMsgs((p) => ({ ...p, [provider]: { type: "error", text: err.response?.data?.detail || "Failed" } }));
+    } finally {
+      setKeyLoading((p) => ({ ...p, [provider]: false }));
+    }
   };
 
-  const handleApiKeyRemove = async () => {
-    setApiKeyLoading(true); setApiKeyMsg({ type: "", text: "" });
+  const handleApiKeyRemove = async (provider) => {
+    setKeyLoading((p) => ({ ...p, [provider]: true }));
+    setKeyMsgs((p) => ({ ...p, [provider]: { type: "", text: "" } }));
     try {
-      await authApi.updateSettings({ openai_api_key: null });
-      setApiKeyMasked(null);
-      setHasApiKey(false);
-      setApiKeyMsg({ type: "success", text: "API key removed." });
+      await authApi.removeApiKey(provider);
+      setKeyMsgs((p) => ({ ...p, [provider]: { type: "success", text: "API key removed." } }));
+      await loadApiKeys();
     } catch (err) {
-      setApiKeyMsg({ type: "error", text: err.response?.data?.detail || "Failed" });
-    } finally { setApiKeyLoading(false); }
+      setKeyMsgs((p) => ({ ...p, [provider]: { type: "error", text: err.response?.data?.detail || "Failed" } }));
+    } finally {
+      setKeyLoading((p) => ({ ...p, [provider]: false }));
+    }
   };
+
+  const activeKeyCount = apiKeys.filter((k) => k.has_key).length;
 
   return (
     <Box py={3}>
@@ -109,14 +132,31 @@ export default function Profile() {
               </Typography>
             </Box>
 
-            {/* API key status badge */}
+            {/* API Keys Summary */}
             <Divider sx={{ my: 2 }} />
             <Box display="flex" alignItems="center" justifyContent="center" gap={1}>
-              <KeyIcon sx={{ fontSize: 16, color: hasApiKey ? "#4CAF50" : "#bdbdbd" }} />
-              <Typography variant="caption" color={hasApiKey ? "success.main" : "text.disabled"} fontWeight="medium">
-                {hasApiKey ? `OpenAI Key: ${apiKeyMasked}` : "No OpenAI API key set"}
+              <KeyIcon sx={{ fontSize: 16, color: activeKeyCount > 0 ? "#4CAF50" : "#bdbdbd" }} />
+              <Typography variant="caption" color={activeKeyCount > 0 ? "success.main" : "text.disabled"} fontWeight="medium">
+                {activeKeyCount > 0 ? `${activeKeyCount} API key(s) configured` : "No API keys set"}
               </Typography>
             </Box>
+            {activeKeyCount > 0 && (
+              <Box mt={1} display="flex" flexWrap="wrap" justifyContent="center" gap={0.5}>
+                {apiKeys.filter((k) => k.has_key).map((k) => (
+                  <Chip
+                    key={k.provider}
+                    label={PROVIDER_CONFIG[k.provider]?.name || k.provider}
+                    size="small"
+                    sx={{
+                      fontSize: 10, height: 22,
+                      bgcolor: `${PROVIDER_CONFIG[k.provider]?.color || "#666"}18`,
+                      color: PROVIDER_CONFIG[k.provider]?.color || "#666",
+                      fontWeight: 600,
+                    }}
+                  />
+                ))}
+              </Box>
+            )}
           </Card>
         </Grid>
 
@@ -149,7 +189,7 @@ export default function Profile() {
             </Box>
           </Card>
 
-          {/* OpenAI API Key */}
+          {/* ── Multi-Provider API Keys ────────────────────────────────── */}
           <Card sx={{ mb: 3 }}>
             <Box mx={2} mt={-4} py={4} px={2} borderRadius={3}
               sx={{
@@ -159,63 +199,125 @@ export default function Profile() {
                 display: "flex", alignItems: "center", gap: 1,
               }}>
               <KeyIcon sx={{ color: "#fff", fontSize: 20 }} />
-              <Typography variant="h6" color="#fff" fontWeight="medium">OpenAI API Key</Typography>
+              <Typography variant="h6" color="#fff" fontWeight="medium">API Keys</Typography>
+              <Typography variant="caption" sx={{ color: "rgba(255,255,255,.7)", ml: 1 }}>
+                Configure your API keys per provider
+              </Typography>
             </Box>
             <Box p={3}>
-              {apiKeyMsg.text && <Alert severity={apiKeyMsg.type} sx={{ mb: 2, borderRadius: 2 }}>{apiKeyMsg.text}</Alert>}
+              {apiKeys.map((keyInfo) => {
+                const provider = keyInfo.provider;
+                const cfg = PROVIDER_CONFIG[provider] || { name: provider, color: "#666", gradient: "linear-gradient(195deg, #666, #444)", placeholder: "sk-..." };
+                const isExpanded = expandedProvider === provider;
+                const msg = keyMsgs[provider];
+                const isLoading = keyLoading[provider];
 
-              {hasApiKey && (
-                <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, bgcolor: "action.hover", display: "flex", alignItems: "center", gap: 1 }}>
-                  <KeyIcon sx={{ fontSize: 16, color: "success.main" }} />
-                  <Typography variant="body2" color="success.main" fontWeight="medium">
-                    Current key: <strong>{apiKeyMasked}</strong>
-                  </Typography>
-                </Box>
-              )}
-
-              <TextField
-                label={hasApiKey ? "New API Key (leave blank to keep current)" : "Enter your OpenAI API key (sk-...)"}
-                fullWidth
-                type={showKey ? "text" : "password"}
-                sx={{ mb: 3 }}
-                value={apiKeyForm.openai_api_key}
-                onChange={(e) => setApiKeyForm({ openai_api_key: e.target.value })}
-                placeholder="sk-proj-..."
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton onClick={() => setShowKey(!showKey)} edge="end">
-                        {showKey ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-
-              <Box display="flex" gap={2}>
-                <Button
-                  onClick={handleApiKeySave}
-                  startIcon={<SaveIcon />}
-                  disabled={apiKeyLoading || !apiKeyForm.openai_api_key.trim()}
-                  sx={{
-                    color: "#fff", fontWeight: 600, px: 3, borderRadius: 2,
-                    background: "linear-gradient(195deg, #66BB6A, #43A047)",
-                    boxShadow: "0 3px 3px 0 rgba(76,175,80,.15), 0 3px 1px -2px rgba(76,175,80,.2), 0 1px 5px 0 rgba(76,175,80,.15)",
-                    "&:hover": { background: "linear-gradient(195deg, #43A047, #2E7D32)" },
+                return (
+                  <Box key={provider} sx={{
+                    mb: 1.5, border: "1px solid", borderRadius: 3, overflow: "hidden",
+                    borderColor: keyInfo.has_key ? `${cfg.color}40` : "divider",
+                    transition: "all 0.2s ease",
                   }}>
-                  Save Key
-                </Button>
-                {hasApiKey && (
-                  <Button
-                    onClick={handleApiKeyRemove}
-                    disabled={apiKeyLoading}
-                    variant="outlined"
-                    color="error"
-                    sx={{ borderRadius: 2, fontWeight: 600 }}>
-                    Remove Key
-                  </Button>
-                )}
-              </Box>
+                    {/* Provider header row */}
+                    <Box
+                      onClick={() => setExpandedProvider(isExpanded ? null : provider)}
+                      sx={{
+                        px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1.5,
+                        cursor: "pointer", "&:hover": { bgcolor: "action.hover" },
+                        transition: "background 0.15s ease",
+                      }}
+                    >
+                      <Box sx={{
+                        width: 8, height: 8, borderRadius: "50%",
+                        bgcolor: keyInfo.has_key ? cfg.color : "#e0e0e0",
+                        boxShadow: keyInfo.has_key ? `0 0 6px ${cfg.color}60` : "none",
+                        flexShrink: 0,
+                      }} />
+                      <Typography variant="body2" fontWeight={600} sx={{ flex: 1, color: "text.primary" }}>
+                        {cfg.name}
+                      </Typography>
+                      {keyInfo.has_key ? (
+                        <Chip
+                          icon={<CheckCircleIcon sx={{ fontSize: "14px !important", color: `${cfg.color} !important` }} />}
+                          label={keyInfo.masked_key || "Active"}
+                          size="small"
+                          sx={{
+                            fontSize: 11, height: 24, fontFamily: "monospace",
+                            bgcolor: `${cfg.color}12`, color: cfg.color,
+                            borderColor: `${cfg.color}30`, fontWeight: 500,
+                          }}
+                          variant="outlined"
+                        />
+                      ) : (
+                        <Chip
+                          icon={<CancelIcon sx={{ fontSize: "14px !important" }} />}
+                          label="Not set"
+                          size="small"
+                          sx={{ fontSize: 11, height: 24, color: "text.disabled" }}
+                        />
+                      )}
+                      {isExpanded ? <ExpandLessIcon sx={{ fontSize: 18, color: "text.secondary" }} /> : <ExpandMoreIcon sx={{ fontSize: 18, color: "text.secondary" }} />}
+                    </Box>
+
+                    {/* Expandable form */}
+                    <Collapse in={isExpanded}>
+                      <Box sx={{ px: 2.5, pb: 2, pt: 0.5 }}>
+                        {msg?.text && <Alert severity={msg.type} sx={{ mb: 1.5, borderRadius: 2, py: 0 }} onClose={() => setKeyMsgs((p) => ({ ...p, [provider]: { type: "", text: "" } }))}>{msg.text}</Alert>}
+
+                        <TextField
+                          label={keyInfo.has_key ? "New API Key (leave blank to keep current)" : `Enter your ${cfg.name} API key`}
+                          fullWidth
+                          size="small"
+                          type={showKeys[provider] ? "text" : "password"}
+                          value={keyForms[provider] || ""}
+                          onChange={(e) => setKeyForms((p) => ({ ...p, [provider]: e.target.value }))}
+                          placeholder={cfg.placeholder}
+                          sx={{ mb: 1.5 }}
+                          InputProps={{
+                            endAdornment: (
+                              <InputAdornment position="end">
+                                <IconButton size="small" onClick={() => setShowKeys((p) => ({ ...p, [provider]: !p[provider] }))} edge="end">
+                                  {showKeys[provider] ? <VisibilityOffIcon sx={{ fontSize: 18 }} /> : <VisibilityIcon sx={{ fontSize: 18 }} />}
+                                </IconButton>
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+
+                        <Box display="flex" gap={1}>
+                          <Button
+                            onClick={() => handleApiKeySave(provider)}
+                            startIcon={<SaveIcon sx={{ fontSize: 16 }} />}
+                            disabled={isLoading || !keyForms[provider]?.trim()}
+                            size="small"
+                            sx={{
+                              color: "#fff", fontWeight: 600, px: 2, borderRadius: 2, fontSize: 12,
+                              background: cfg.gradient,
+                              "&:hover": { filter: "brightness(0.9)" },
+                              "&.Mui-disabled": { background: "#e0e0e0", color: "#999" },
+                            }}
+                          >
+                            Save Key
+                          </Button>
+                          {keyInfo.has_key && (
+                            <Button
+                              onClick={() => handleApiKeyRemove(provider)}
+                              startIcon={<DeleteOutlineIcon sx={{ fontSize: 16 }} />}
+                              disabled={isLoading}
+                              size="small"
+                              variant="outlined"
+                              color="error"
+                              sx={{ borderRadius: 2, fontWeight: 600, fontSize: 12 }}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </Box>
+                      </Box>
+                    </Collapse>
+                  </Box>
+                );
+              })}
             </Box>
           </Card>
 

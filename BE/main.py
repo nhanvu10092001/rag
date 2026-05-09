@@ -19,10 +19,7 @@ from services.image_app.img_blurring.router import router as blur_router
 from services.image_app.img_ocr.router import router as ocr_router
 from services.image_app.webhook.router import router as image_webhook_router
 
-# Movies RCM app routers
-# from services.movies_rcm_app.rcm_trending.router import router as trending_router
-# from services.movies_rcm_app.user_input.router import router as user_input_router
-# from services.movies_rcm_app.rcm_user_based.router import router as rcm_user_based_router
+
 
 # Auth
 from auth.router import router as auth_router
@@ -59,6 +56,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from middleware.rate_limit import limiter
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 # ==================== Auth Routes ====================
 app.include_router(auth_router)
 
@@ -75,10 +79,6 @@ app.include_router(blur_router)
 app.include_router(ocr_router)
 app.include_router(image_webhook_router)
 
-# # ==================== Movies RCM App Routes ====================
-# app.include_router(trending_router)
-# app.include_router(user_input_router)
-# app.include_router(rcm_user_based_router)
 
 
 # ==================== Chatbot App Endpoints ====================

@@ -29,6 +29,16 @@ async def upload_image(
     current_user = get_user_from_token(token, db_session)
     user_id = str(current_user.id)
 
+    from middleware.validators import validate_file_size, validate_file_name_length, validate_content_type
+
+    validate_file_name_length(file.filename)
+    
+    file_bytes = await file.read()
+    validate_file_size(file_bytes, 20 * 1024 * 1024, file.filename)
+    
+    ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+    validate_content_type(file_bytes, file.content_type, ALLOWED_IMAGE_TYPES)
+
     image_id = str(uuid.uuid4())
     file_name = file.filename  # original file name from user
     metadata = {
@@ -36,8 +46,9 @@ async def upload_image(
         "description": "Uploaded by user",
     }
     s3_path = os.path.join(S3_FILE_ROOT_PATH, image_id)
+    import io
     s3_client.upload_fileobj(
-        file.file, FS_BUCKET, s3_path, ExtraArgs={"Metadata": metadata}
+        io.BytesIO(file_bytes), FS_BUCKET, s3_path, ExtraArgs={"Metadata": metadata}
     )
     logger.info(f"Image uploaded to S3: {s3_path}")
 

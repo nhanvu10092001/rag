@@ -168,6 +168,34 @@ class ChatThreadManager:
         return thread is not None
 
     @staticmethod
+    async def rename_thread(thread_id: str, new_title: str, user_id: str, db: Session) -> bool:
+        """Rename a thread title if the user owns the thread.
+
+        Returns True on success, False if access denied.
+        """
+        # Verify ownership
+        if not await ChatThreadManager.verify_thread_access(thread_id, user_id, db):
+            return False
+        try:
+            thread = (
+                db.query(ChatThread)
+                .filter(ChatThread.thread_id == thread_id)
+                .first()
+            )
+            if not thread:
+                return False
+            thread.title = new_title
+            thread.updated_at = datetime.now()
+            db.commit()
+            logger.info(f"Thread {thread_id} renamed to '{new_title}' by user {user_id}")
+            return True
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Failed to rename thread {thread_id}: {str(e)}")
+            raise
+
+
+    @staticmethod
     async def delete_thread(thread_id: str, user_id: str, db: Session) -> bool:
         """Soft delete a thread (mark as inactive)"""
         if not await ChatThreadManager.verify_thread_access(thread_id, user_id, db):
@@ -186,6 +214,60 @@ class ChatThreadManager:
             return False
         except Exception:
             db.rollback()
+            raise
+
+    @staticmethod
+    async def search_messages(
+        user_id: str, query: str, db: Session, limit: int = 30
+    ) -> list:
+        """Search messages across all active threads for a user.
+
+        Uses ILIKE for case-insensitive partial matching.
+        Returns messages joined with their thread title.
+        """
+        from .schemas import MessageSearchResponse
+
+        search_query = text("""
+        SELECT
+            cm.id,
+            cm.thread_id,
+            ct.title AS thread_title,
+            cm.role,
+            cm.content,
+            cm.created_at
+        FROM chat_messages cm
+        INNER JOIN chat_threads ct
+            ON cm.thread_id = ct.thread_id
+        WHERE ct.user_id = :user_id
+          AND ct.is_active = true
+          AND cm.content ILIKE :pattern
+        ORDER BY cm.created_at DESC
+        LIMIT :limit
+        """)
+
+        try:
+            rows = db.execute(
+                search_query,
+                {"user_id": user_id, "pattern": f"%{query}%", "limit": limit},
+            ).fetchall()
+
+            logger.info(
+                f"Search for '{query}' by user {user_id}: found {len(rows)} results"
+            )
+
+            return [
+                MessageSearchResponse(
+                    id=row.id,
+                    thread_id=row.thread_id,
+                    thread_title=row.thread_title,
+                    role=row.role,
+                    content=row.content,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ]
+        except Exception as e:
+            logger.error(f"Search failed for user {user_id}: {str(e)}")
             raise
 
 

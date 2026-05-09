@@ -1,0 +1,860 @@
+[Skills](https://skills.sh/)
+[Topics](https://skills.sh/topic)
+[Official](https://skills.sh/official)
+[Audits](https://skills.sh/audits)
+[Docs](https://skills.sh/docs)
+
+# Skills
+
+```
+███████╗██╗ ██╗██╗██╗ ██╗ ███████╗ ██╔════╝██║ ██╔╝██║██║ ██║ ██╔════╝ ███████╗█████╔╝ ██║██║ ██║ ███████╗ ╚════██║██╔═██╗ ██║██║ ██║ ╚════██║ ███████║██║ ██╗██║███████╗███████╗███████║ ╚══════╝╚═╝ ╚═╝╚═╝╚══════╝╚══════╝╚══════╝
+```
+
+The Open Agent Skills Ecosystem
+Skills are reusable capabilities for AI agents. Install them with a single command to enhance your agents with access to procedural knowledge.
+
+## Try it now
+```
+$npx skillsadd<owner/repo>
+```
+
+## Skills Leaderboard
+[All Time (91,019)](https://skills.sh/)
+[Trending (24h)](https://skills.sh/trending)
+[Hot](https://skills.sh/hot)
+[1find-skillsvercel-labs/skills1.4M](https://skills.sh/vercel-labs/skills/find-skills)
+
+### find-skills
+vercel-labs/skills
+[2frontend-designanthropics/skills381.8K](https://skills.sh/anthropics/skills/frontend-design)
+
+### frontend-design
+anthropics/skills
+[3vercel-react-best-practicesvercel-labs/agent-skills381.1K](https://skills.sh/vercel-labs/agent-skills/vercel-react-best-practices)
+
+### vercel-react-best-practices
+vercel-labs/agent-skills
+[4web-design-guidelinesvercel-labs/agent-skills303.8K](https://skills.sh/vercel-labs/agent-skills/web-design-guidelines)
+
+### web-design-guidelines
+vercel-labs/agent-skills
+[5microsoft-foundrymicrosoft/azure-skills299.0K](https://skills.sh/microsoft/azure-skills/microsoft-foundry)
+
+### microsoft-foundry
+microsoft/azure-skills
+[20remotion-best-practicesremotion-dev/skills294.9K](https://skills.sh/remotion-dev/skills/remotion-best-practices)
+
+### remotion-best-practices
+remotion-dev/skills
+[21azure-messagingmicrosoft/azure-skills287.0K](https://skills.sh/microsoft/azure-skills/azure-messaging)
+
+### azure-messaging
+microsoft/azure-skills
+[22azure-hosted-copilot-sdkmicrosoft/azure-skills270.5K](https://skills.sh/microsoft/azure-skills/azure-hosted-copilot-sdk)
+
+### azure-hosted-copilot-sdk
+microsoft/azure-skills
+[23agent-browservercel-labs/agent-browser248.6K](https://skills.sh/vercel-labs/agent-browser/agent-browser)
+
+### agent-browser
+vercel-labs/agent-browser
+[24azure-computemicrosoft/azure-skills241.5K](https://skills.sh/microsoft/azure-skills/azure-compute)
+
+### azure-compute
+microsoft/azure-skills
+[25azure-cloud-migratemicrosoft/azure-skills231.8K](https://skills.sh/microsoft/azure-skills/azure-cloud-migrate)
+
+### azure-cloud-migrate
+microsoft/azure-skills
+[26azure-cost-optimizationmicrosoft/azure-skills204.6K](https://skills.sh/microsoft/azure-skills/azure-cost-optimization)
+
+### azure-cost-optimization
+microsoft/azure-skills
+[27skill-creatoranthropics/skills190.8K](https://skills.sh/anthropics/skills/skill-creator)
+
+### skill-creator
+anthropics/skills
+[28ai-video-generationinference-skills/skills174.2K](https://skills.sh/inference-skills/skills/ai-video-generation)
+
+### ai-video-generation
+inference-skills/skills
+[33azure-quotasmicrosoft/azure-skills169.2K](https://skills.sh/microsoft/azure-skills/azure-quotas)
+
+### azure-quotas
+microsoft/azure-skills
+[34vercel-composition-patternsvercel-labs/agent-skills164.5K](https://skills.sh/vercel-labs/agent-skills/vercel-composition-patterns)
+
+### vercel-composition-patterns
+vercel-labs/agent-skills
+[35azure-upgrademicrosoft/azure-skills161.7K](https://skills.sh/microsoft/azure-skills/azure-upgrade)
+
+### azure-upgrade
+microsoft/azure-skills
+[36ui-ux-pro-maxnextlevelbuilder/ui-ux-pro-max-skill152.0K](https://skills.sh/nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max)
+
+### ui-ux-pro-max
+nextlevelbuilder/ui-ux-pro-max-skill
+[37supabase-postgres-best-practicessupabase/agent-skills149.9K](https://skills.sh/supabase/agent-skills/supabase-postgres-best-practices)
+
+### supabase-postgres-best-practices
+supabase/agent-skills
+[38brainstormingobra/superpowers143.3K](https://skills.sh/obra/superpowers/brainstorming)
+
+### brainstorming
+obra/superpowers
+[39azure-enterprise-infra-plannermicrosoft/azure-skills135.8K](https://skills.sh/microsoft/azure-skills/azure-enterprise-infra-planner)
+
+### azure-enterprise-infra-planner
+microsoft/azure-skills
+[40shadcnshadcn/ui130.1K](https://skills.sh/shadcn/ui/shadcn)
+
+### shadcn
+shadcn/ui
+[41azure-kubernetesmicrosoft/azure-skills128.5K](https://skills.sh/microsoft/azure-skills/azure-kubernetes)
+
+### azure-kubernetes
+microsoft/azure-skills
+[42cavemanjuliusbrussee/caveman118.9K](https://skills.sh/juliusbrussee/caveman/caveman)
+
+### caveman
+juliusbrussee/caveman
+[43simpleroin-orca/skills115.8K](https://skills.sh/roin-orca/skills/simple)
+
+### simple
+roin-orca/skills
+[44github-actions-docsxixu-me/skills112.2K](https://skills.sh/xixu-me/skills/github-actions-docs)
+
+### github-actions-docs
+xixu-me/skills
+[49vercel-react-native-skillsvercel-labs/agent-skills110.7K](https://skills.sh/vercel-labs/agent-skills/vercel-react-native-skills)
+
+### vercel-react-native-skills
+vercel-labs/agent-skills
+[50opensource-guide-coachxixu-me/skills110.6K](https://skills.sh/xixu-me/skills/opensource-guide-coach)
+
+### opensource-guide-coach
+xixu-me/skills
+[51readme-i18nxixu-me/skills110.2K](https://skills.sh/xixu-me/skills/readme-i18n)
+
+### readme-i18n
+xixu-me/skills
+[52wonda-clidegausai/wonda109.6K](https://skills.sh/degausai/wonda/wonda-cli)
+
+### wonda-cli
+degausai/wonda
+[53use-my-browserxixu-me/skills108.6K](https://skills.sh/xixu-me/skills/use-my-browser)
+
+### use-my-browser
+xixu-me/skills
+[57azure-costmicrosoft/azure-skills104.5K](https://skills.sh/microsoft/azure-skills/azure-cost)
+
+### azure-cost
+microsoft/azure-skills
+[58seo-auditcoreyhaines31/marketingskills101.3K](https://skills.sh/coreyhaines31/marketingskills/seo-audit)
+
+### seo-audit
+coreyhaines31/marketingskills
+[59lark-doclarksuite/cli100.7K](https://skills.sh/larksuite/cli/lark-doc)
+
+### lark-doc
+larksuite/cli
+[60grill-memattpocock/skills100.7K](https://skills.sh/mattpocock/skills/grill-me)
+
+### grill-me
+mattpocock/skills
+[61lark-baselarksuite/cli100.5K](https://skills.sh/larksuite/cli/lark-base)
+
+### lark-base
+larksuite/cli
+[79azure-observabilitymicrosoft/azure-skills98.1K](https://skills.sh/microsoft/azure-skills/azure-observability)
+
+### azure-observability
+microsoft/azure-skills
+[80pdfanthropics/skills96.9K](https://skills.sh/anthropics/skills/pdf)
+
+### pdf
+anthropics/skills
+[81sleek-design-mobile-appssleekdotdesign/agent-skills96.8K](https://skills.sh/sleekdotdesign/agent-skills/sleek-design-mobile-apps)
+
+### sleek-design-mobile-apps
+sleekdotdesign/agent-skills
+[82pptxanthropics/skills92.7K](https://skills.sh/anthropics/skills/pptx)
+
+### pptx
+anthropics/skills
+[83copywritingcoreyhaines31/marketingskills90.8K](https://skills.sh/coreyhaines31/marketingskills/copywriting)
+
+### copywriting
+coreyhaines31/marketingskills
+[84extract-design-systemarvindrk/extract-design-system87.7K](https://skills.sh/arvindrk/extract-design-system/extract-design-system)
+
+### extract-design-system
+arvindrk/extract-design-system
+[85using-superpowersobra/superpowers86.3K](https://skills.sh/obra/superpowers/using-superpowers)
+
+### using-superpowers
+obra/superpowers
+[86systematic-debuggingobra/superpowers85.5K](https://skills.sh/obra/superpowers/systematic-debugging)
+
+### systematic-debugging
+obra/superpowers
+[87polishpbakaus/impeccable85.5K](https://skills.sh/pbakaus/impeccable/polish)
+
+### polish
+pbakaus/impeccable
+[88writing-plansobra/superpowers84.9K](https://skills.sh/obra/superpowers/writing-plans)
+
+### writing-plans
+obra/superpowers
+[89critiquepbakaus/impeccable83.0K](https://skills.sh/pbakaus/impeccable/critique)
+
+### critique
+pbakaus/impeccable
+[90paper-context-resolverlllllllama/ai-paper-reproduction-skill82.9K](https://skills.sh/lllllllama/ai-paper-reproduction-skill/paper-context-resolver)
+
+### paper-context-resolver
+lllllllama/ai-paper-reproduction-skill
+[94auditpbakaus/impeccable82.2K](https://skills.sh/pbakaus/impeccable/audit)
+
+### audit
+pbakaus/impeccable
+[100next-best-practicesvercel-labs/next-skills81.2K](https://skills.sh/vercel-labs/next-skills/next-best-practices)
+
+### next-best-practices
+vercel-labs/next-skills
+[101bolderpbakaus/impeccable80.3K](https://skills.sh/pbakaus/impeccable/bolder)
+
+### bolder
+pbakaus/impeccable
+[102delightpbakaus/impeccable80.2K](https://skills.sh/pbakaus/impeccable/delight)
+
+### delight
+pbakaus/impeccable
+[103docxanthropics/skills80.0K](https://skills.sh/anthropics/skills/docx)
+
+### docx
+anthropics/skills
+[104distillpbakaus/impeccable79.8K](https://skills.sh/pbakaus/impeccable/distill)
+
+### distill
+pbakaus/impeccable
+[105quieterpbakaus/impeccable79.0K](https://skills.sh/pbakaus/impeccable/quieter)
+
+### quieter
+pbakaus/impeccable
+[106requesting-code-reviewobra/superpowers74.3K](https://skills.sh/obra/superpowers/requesting-code-review)
+
+### requesting-code-review
+obra/superpowers
+[107test-driven-developmentobra/superpowers74.1K](https://skills.sh/obra/superpowers/test-driven-development)
+
+### test-driven-development
+obra/superpowers
+[108lark-approvallarksuite/cli73.2K](https://skills.sh/larksuite/cli/lark-approval)
+
+### lark-approval
+larksuite/cli
+[109browser-usebrowser-use/browser-use73.2K](https://skills.sh/browser-use/browser-use/browser-use)
+
+### browser-use
+browser-use/browser-use
+[110xlsxanthropics/skills71.3K](https://skills.sh/anthropics/skills/xlsx)
+
+### xlsx
+anthropics/skills
+[111impeccablepbakaus/impeccable71.0K](https://skills.sh/pbakaus/impeccable/impeccable)
+
+### impeccable
+pbakaus/impeccable
+[112improve-codebase-architecturemattpocock/skills70.3K](https://skills.sh/mattpocock/skills/improve-codebase-architecture)
+
+### improve-codebase-architecture
+mattpocock/skills
+[113tddmattpocock/skills70.0K](https://skills.sh/mattpocock/skills/tdd)
+
+### tdd
+mattpocock/skills
+[114executing-plansobra/superpowers68.9K](https://skills.sh/obra/superpowers/executing-plans)
+
+### executing-plans
+obra/superpowers
+[115marketing-psychologycoreyhaines31/marketingskills66.6K](https://skills.sh/coreyhaines31/marketingskills/marketing-psychology)
+
+### marketing-psychology
+coreyhaines31/marketingskills
+[116typesetpbakaus/impeccable64.9K](https://skills.sh/pbakaus/impeccable/typeset)
+
+### typeset
+pbakaus/impeccable
+[117soultracesoultrace-ai/soultrace-skill64.9K](https://skills.sh/soultrace-ai/soultrace-skill/soultrace)
+
+### soultrace
+soultrace-ai/soultrace-skill
+[118develop-userscriptsxixu-me/skills64.8K](https://skills.sh/xixu-me/skills/develop-userscripts)
+
+### develop-userscripts
+xixu-me/skills
+[119webapp-testinganthropics/skills63.2K](https://skills.sh/anthropics/skills/webapp-testing)
+
+### webapp-testing
+anthropics/skills
+[120subagent-driven-developmentobra/superpowers63.1K](https://skills.sh/obra/superpowers/subagent-driven-development)
+
+### subagent-driven-development
+obra/superpowers
+[121overdrivepbakaus/impeccable63.0K](https://skills.sh/pbakaus/impeccable/overdrive)
+
+### overdrive
+pbakaus/impeccable
+[122social-contentcoreyhaines31/marketingskills62.7K](https://skills.sh/coreyhaines31/marketingskills/social-content)
+
+### social-content
+coreyhaines31/marketingskills
+[123content-strategycoreyhaines31/marketingskills61.9K](https://skills.sh/coreyhaines31/marketingskills/content-strategy)
+
+### content-strategy
+coreyhaines31/marketingskills
+[124verification-before-completionobra/superpowers61.1K](https://skills.sh/obra/superpowers/verification-before-completion)
+
+### verification-before-completion
+obra/superpowers
+[125programmatic-seocoreyhaines31/marketingskills60.7K](https://skills.sh/coreyhaines31/marketingskills/programmatic-seo)
+
+### programmatic-seo
+coreyhaines31/marketingskills
+[126caveman-commitjuliusbrussee/caveman60.3K](https://skills.sh/juliusbrussee/caveman/caveman-commit)
+
+### caveman-commit
+juliusbrussee/caveman
+[127caveman-reviewjuliusbrussee/caveman59.4K](https://skills.sh/juliusbrussee/caveman/caveman-review)
+
+### caveman-review
+juliusbrussee/caveman
+[128receiving-code-reviewobra/superpowers58.9K](https://skills.sh/obra/superpowers/receiving-code-review)
+
+### receiving-code-review
+obra/superpowers
+[129writing-skillsobra/superpowers58.8K](https://skills.sh/obra/superpowers/writing-skills)
+
+### writing-skills
+obra/superpowers
+[130marketing-ideascoreyhaines31/marketingskills58.2K](https://skills.sh/coreyhaines31/marketingskills/marketing-ideas)
+
+### marketing-ideas
+coreyhaines31/marketingskills
+[131caveman-compressjuliusbrussee/caveman58.1K](https://skills.sh/juliusbrussee/caveman/caveman-compress)
+
+### caveman-compress
+juliusbrussee/caveman
+[132pricing-strategycoreyhaines31/marketingskills57.6K](https://skills.sh/coreyhaines31/marketingskills/pricing-strategy)
+
+### pricing-strategy
+coreyhaines31/marketingskills
+[133product-marketing-contextcoreyhaines31/marketingskills57.5K](https://skills.sh/coreyhaines31/marketingskills/product-marketing-context)
+
+### product-marketing-context
+coreyhaines31/marketingskills
+[134dispatching-parallel-agentsobra/superpowers57.0K](https://skills.sh/obra/superpowers/dispatching-parallel-agents)
+
+### dispatching-parallel-agents
+obra/superpowers
+[135using-git-worktreesobra/superpowers56.9K](https://skills.sh/obra/superpowers/using-git-worktrees)
+
+### using-git-worktrees
+obra/superpowers
+[136supabasesupabase/agent-skills56.3K](https://skills.sh/supabase/agent-skills/supabase)
+
+### supabase
+supabase/agent-skills
+[137finishing-a-development-branchobra/superpowers54.7K](https://skills.sh/obra/superpowers/finishing-a-development-branch)
+
+### finishing-a-development-branch
+obra/superpowers
+[138copy-editingcoreyhaines31/marketingskills54.6K](https://skills.sh/coreyhaines31/marketingskills/copy-editing)
+
+### copy-editing
+coreyhaines31/marketingskills
+[139normalizepbakaus/impeccable54.6K](https://skills.sh/pbakaus/impeccable/normalize)
+
+### normalize
+pbakaus/impeccable
+[140caveman-helpjuliusbrussee/caveman54.2K](https://skills.sh/juliusbrussee/caveman/caveman-help)
+
+### caveman-help
+juliusbrussee/caveman
+[141analytics-trackingcoreyhaines31/marketingskills54.0K](https://skills.sh/coreyhaines31/marketingskills/analytics-tracking)
+
+### analytics-tracking
+coreyhaines31/marketingskills
+[142page-crocoreyhaines31/marketingskills53.7K](https://skills.sh/coreyhaines31/marketingskills/page-cro)
+
+### page-cro
+coreyhaines31/marketingskills
+[143extractpbakaus/impeccable53.5K](https://skills.sh/pbakaus/impeccable/extract)
+
+### extract
+pbakaus/impeccable
+[144frontend-designpbakaus/impeccable53.4K](https://skills.sh/pbakaus/impeccable/frontend-design)
+
+### frontend-design
+pbakaus/impeccable
+[145onboardpbakaus/impeccable53.4K](https://skills.sh/pbakaus/impeccable/onboard)
+
+### onboard
+pbakaus/impeccable
+[146to-prdmattpocock/skills53.3K](https://skills.sh/mattpocock/skills/to-prd)
+
+### to-prd
+mattpocock/skills
+[147hardenpbakaus/impeccable53.3K](https://skills.sh/pbakaus/impeccable/harden)
+
+### harden
+pbakaus/impeccable
+[148lark-slideslarksuite/cli52.9K](https://skills.sh/larksuite/cli/lark-slides)
+
+### lark-slides
+larksuite/cli
+[149lark-attendancelarksuite/cli52.4K](https://skills.sh/larksuite/cli/lark-attendance)
+
+### lark-attendance
+larksuite/cli
+[150launch-strategycoreyhaines31/marketingskills52.4K](https://skills.sh/coreyhaines31/marketingskills/launch-strategy)
+
+### launch-strategy
+coreyhaines31/marketingskills
+[151grill-with-docsmattpocock/skills52.1K](https://skills.sh/mattpocock/skills/grill-with-docs)
+
+### grill-with-docs
+mattpocock/skills
+[152just-scrapescrapegraphai/just-scrape52.0K](https://skills.sh/scrapegraphai/just-scrape/just-scrape)
+
+### just-scrape
+scrapegraphai/just-scrape
+[153schema-markupcoreyhaines31/marketingskills51.7K](https://skills.sh/coreyhaines31/marketingskills/schema-markup)
+
+### schema-markup
+coreyhaines31/marketingskills
+[154email-sequencecoreyhaines31/marketingskills51.4K](https://skills.sh/coreyhaines31/marketingskills/email-sequence)
+
+### email-sequence
+coreyhaines31/marketingskills
+[155paid-adscoreyhaines31/marketingskills51.1K](https://skills.sh/coreyhaines31/marketingskills/paid-ads)
+
+### paid-ads
+coreyhaines31/marketingskills
+[156to-issuesmattpocock/skills50.7K](https://skills.sh/mattpocock/skills/to-issues)
+
+### to-issues
+mattpocock/skills
+[157competitor-alternativescoreyhaines31/marketingskills50.7K](https://skills.sh/coreyhaines31/marketingskills/competitor-alternatives)
+
+### competitor-alternatives
+coreyhaines31/marketingskills
+[158airunway-aks-setupmicrosoft/azure-skills50.3K](https://skills.sh/microsoft/azure-skills/airunway-aks-setup)
+
+### airunway-aks-setup
+microsoft/azure-skills
+[159teach-impeccablepbakaus/impeccable50.3K](https://skills.sh/pbakaus/impeccable/teach-impeccable)
+
+### teach-impeccable
+pbakaus/impeccable
+[160write-a-skillmattpocock/skills50.2K](https://skills.sh/mattpocock/skills/write-a-skill)
+
+### write-a-skill
+mattpocock/skills
+[161onboarding-crocoreyhaines31/marketingskills50.2K](https://skills.sh/coreyhaines31/marketingskills/onboarding-cro)
+
+### onboarding-cro
+coreyhaines31/marketingskills
+[162firecrawlfirecrawl/cli50.0K](https://skills.sh/firecrawl/cli/firecrawl)
+
+### firecrawl
+firecrawl/cli
+[163canvas-designanthropics/skills49.9K](https://skills.sh/anthropics/skills/canvas-design)
+
+### canvas-design
+anthropics/skills
+[164mcp-builderanthropics/skills49.7K](https://skills.sh/anthropics/skills/mcp-builder)
+
+### mcp-builder
+anthropics/skills
+[165form-crocoreyhaines31/marketingskills49.2K](https://skills.sh/coreyhaines31/marketingskills/form-cro)
+
+### form-cro
+coreyhaines31/marketingskills
+[166audit-websitesquirrelscan/skills49.1K](https://skills.sh/squirrelscan/skills/audit-website)
+
+### audit-website
+squirrelscan/skills
+[167free-tool-strategycoreyhaines31/marketingskills48.9K](https://skills.sh/coreyhaines31/marketingskills/free-tool-strategy)
+
+### free-tool-strategy
+coreyhaines31/marketingskills
+[173diagnosemattpocock/skills47.5K](https://skills.sh/mattpocock/skills/diagnose)
+
+### diagnose
+mattpocock/skills
+[174ai-seocoreyhaines31/marketingskills47.4K](https://skills.sh/coreyhaines31/marketingskills/ai-seo)
+
+### ai-seo
+coreyhaines31/marketingskills
+[175zoom-outmattpocock/skills47.4K](https://skills.sh/mattpocock/skills/zoom-out)
+
+### zoom-out
+mattpocock/skills
+[176better-auth-best-practicesbetter-auth/skills47.2K](https://skills.sh/better-auth/skills/better-auth-best-practices)
+
+### better-auth-best-practices
+better-auth/skills
+[177firebase-basicsfirebase/agent-skills46.6K](https://skills.sh/firebase/agent-skills/firebase-basics)
+
+### firebase-basics
+firebase/agent-skills
+[178design-taste-frontendleonxlnx/taste-skill46.4K](https://skills.sh/leonxlnx/taste-skill/design-taste-frontend)
+
+### design-taste-frontend
+leonxlnx/taste-skill
+[179firebase-auth-basicsfirebase/agent-skills46.2K](https://skills.sh/firebase/agent-skills/firebase-auth-basics)
+
+### firebase-auth-basics
+firebase/agent-skills
+[180deploy-to-vercelvercel-labs/agent-skills45.5K](https://skills.sh/vercel-labs/agent-skills/deploy-to-vercel)
+
+### deploy-to-vercel
+vercel-labs/agent-skills
+[181cavemanmattpocock/skills45.1K](https://skills.sh/mattpocock/skills/caveman)
+
+### caveman
+mattpocock/skills
+[182firebase-hosting-basicsfirebase/agent-skills44.9K](https://skills.sh/firebase/agent-skills/firebase-hosting-basics)
+
+### firebase-hosting-basics
+firebase/agent-skills
+[183firebase-app-hosting-basicsfirebase/agent-skills44.7K](https://skills.sh/firebase/agent-skills/firebase-app-hosting-basics)
+
+### firebase-app-hosting-basics
+firebase/agent-skills
+[184firebase-data-connectfirebase/agent-skills44.5K](https://skills.sh/firebase/agent-skills/firebase-data-connect)
+
+### firebase-data-connect
+firebase/agent-skills
+[185setup-matt-pocock-skillsmattpocock/skills44.2K](https://skills.sh/mattpocock/skills/setup-matt-pocock-skills)
+
+### setup-matt-pocock-skills
+mattpocock/skills
+[186compressjuliusbrussee/caveman43.4K](https://skills.sh/juliusbrussee/caveman/compress)
+
+### compress
+juliusbrussee/caveman
+[187developing-genkit-jsfirebase/agent-skills43.4K](https://skills.sh/firebase/agent-skills/developing-genkit-js)
+
+### developing-genkit-js
+firebase/agent-skills
+[188developing-genkit-dartfirebase/agent-skills43.2K](https://skills.sh/firebase/agent-skills/developing-genkit-dart)
+
+### developing-genkit-dart
+firebase/agent-skills
+[189ad-creativecoreyhaines31/marketingskills43.1K](https://skills.sh/coreyhaines31/marketingskills/ad-creative)
+
+### ad-creative
+coreyhaines31/marketingskills
+[190cold-emailcoreyhaines31/marketingskills42.9K](https://skills.sh/coreyhaines31/marketingskills/cold-email)
+
+### cold-email
+coreyhaines31/marketingskills
+[191react:componentsgoogle-labs-code/stitch-skills42.7K](https://skills.sh/google-labs-code/stitch-skills/react:components)
+
+### react:components
+google-labs-code/stitch-skills
+[192design-mdgoogle-labs-code/stitch-skills42.1K](https://skills.sh/google-labs-code/stitch-skills/design-md)
+
+### design-md
+google-labs-code/stitch-skills
+[193convex-quickstartget-convex/agent-skills41.9K](https://skills.sh/get-convex/agent-skills/convex-quickstart)
+
+### convex-quickstart
+get-convex/agent-skills
+[198web-artifacts-builderanthropics/skills40.9K](https://skills.sh/anthropics/skills/web-artifacts-builder)
+
+### web-artifacts-builder
+anthropics/skills
+[199high-end-visual-designleonxlnx/taste-skill40.9K](https://skills.sh/leonxlnx/taste-skill/high-end-visual-design)
+
+### high-end-visual-design
+leonxlnx/taste-skill
+[200triagemattpocock/skills40.9K](https://skills.sh/mattpocock/skills/triage)
+
+### triage
+mattpocock/skills
+[201churn-preventioncoreyhaines31/marketingskills40.8K](https://skills.sh/coreyhaines31/marketingskills/churn-prevention)
+
+### churn-prevention
+coreyhaines31/marketingskills
+[202site-architecturecoreyhaines31/marketingskills40.4K](https://skills.sh/coreyhaines31/marketingskills/site-architecture)
+
+### site-architecture
+coreyhaines31/marketingskills
+[203redesign-existing-projectsleonxlnx/taste-skill40.2K](https://skills.sh/leonxlnx/taste-skill/redesign-existing-projects)
+
+### redesign-existing-projects
+leonxlnx/taste-skill
+[204tailwind-design-systemwshobson/agents39.7K](https://skills.sh/wshobson/agents/tailwind-design-system)
+
+### tailwind-design-system
+wshobson/agents
+[205sales-enablementcoreyhaines31/marketingskills39.7K](https://skills.sh/coreyhaines31/marketingskills/sales-enablement)
+
+### sales-enablement
+coreyhaines31/marketingskills
+[206arrangepbakaus/impeccable39.3K](https://skills.sh/pbakaus/impeccable/arrange)
+
+### arrange
+pbakaus/impeccable
+[207typescript-advanced-typeswshobson/agents39.3K](https://skills.sh/wshobson/agents/typescript-advanced-types)
+
+### typescript-advanced-types
+wshobson/agents
+[208algorithmic-artanthropics/skills38.5K](https://skills.sh/anthropics/skills/algorithmic-art)
+
+### algorithmic-art
+anthropics/skills
+[209revopscoreyhaines31/marketingskills38.4K](https://skills.sh/coreyhaines31/marketingskills/revops)
+
+### revops
+coreyhaines31/marketingskills
+[210enhance-promptgoogle-labs-code/stitch-skills38.1K](https://skills.sh/google-labs-code/stitch-skills/enhance-prompt)
+
+### enhance-prompt
+google-labs-code/stitch-skills
+[211doc-coauthoringanthropics/skills37.9K](https://skills.sh/anthropics/skills/doc-coauthoring)
+
+### doc-coauthoring
+anthropics/skills
+[212stitch-loopgoogle-labs-code/stitch-skills37.9K](https://skills.sh/google-labs-code/stitch-skills/stitch-loop)
+
+### stitch-loop
+google-labs-code/stitch-skills
+[213sentry-clisentry/dev37.9K](https://skills.sh/sentry/dev/sentry-cli)
+
+### sentry-cli
+sentry/dev
+[214lark-okrlarksuite/cli37.8K](https://skills.sh/larksuite/cli/lark-okr)
+
+### lark-okr
+larksuite/cli
+[215theme-factoryanthropics/skills37.7K](https://skills.sh/anthropics/skills/theme-factory)
+
+### theme-factory
+anthropics/skills
+[216minimalist-uileonxlnx/taste-skill37.5K](https://skills.sh/leonxlnx/taste-skill/minimalist-ui)
+
+### minimalist-ui
+leonxlnx/taste-skill
+[217emil-design-engemilkowalski/skill37.2K](https://skills.sh/emilkowalski/skill/emil-design-eng)
+
+### emil-design-eng
+emilkowalski/skill
+[218building-native-uiexpo/skills36.9K](https://skills.sh/expo/skills/building-native-ui)
+
+### building-native-ui
+expo/skills
+[219firebase-firestore-standardfirebase/agent-skills36.7K](https://skills.sh/firebase/agent-skills/firebase-firestore-standard)
+
+### firebase-firestore-standard
+firebase/agent-skills
+[220full-output-enforcementleonxlnx/taste-skill36.7K](https://skills.sh/leonxlnx/taste-skill/full-output-enforcement)
+
+### full-output-enforcement
+leonxlnx/taste-skill
+[221brand-guidelinesanthropics/skills36.6K](https://skills.sh/anthropics/skills/brand-guidelines)
+
+### brand-guidelines
+anthropics/skills
+[222playwright-best-practicescurrents-dev/playwright-best-practices-skill36.4K](https://skills.sh/currents-dev/playwright-best-practices-skill/playwright-best-practices)
+
+### playwright-best-practices
+currents-dev/playwright-best-practices-skill
+[223firecrawl-scrapefirecrawl/cli36.3K](https://skills.sh/firecrawl/cli/firecrawl-scrape)
+
+### firecrawl-scrape
+firecrawl/cli
+[224gpt-image-2agentspace-so/agent-skills36.2K](https://skills.sh/agentspace-so/agent-skills/gpt-image-2)
+
+### gpt-image-2
+agentspace-so/agent-skills
+[225firecrawl-searchfirecrawl/cli36.0K](https://skills.sh/firecrawl/cli/firecrawl-search)
+
+### firecrawl-search
+firecrawl/cli
+[226firebase-firestore-enterprise-native-modefirebase/agent-skills35.8K](https://skills.sh/firebase/agent-skills/firebase-firestore-enterprise-native-mode)
+
+### firebase-firestore-enterprise-native-mode
+firebase/agent-skills
+[227firecrawl-agentfirecrawl/cli35.6K](https://skills.sh/firecrawl/cli/firecrawl-agent)
+
+### firecrawl-agent
+firecrawl/cli
+[228firecrawl-crawlfirecrawl/cli35.5K](https://skills.sh/firecrawl/cli/firecrawl-crawl)
+
+### firecrawl-crawl
+firecrawl/cli
+[229frontend-designanthropics/claude-code35.4K](https://skills.sh/anthropics/claude-code/frontend-design)
+
+### frontend-design
+anthropics/claude-code
+[230valuehugmouse/skills35.4K](https://skills.sh/hugmouse/skills/value)
+
+### value
+hugmouse/skills
+[231firecrawl-mapfirecrawl/cli35.4K](https://skills.sh/firecrawl/cli/firecrawl-map)
+
+### firecrawl-map
+firecrawl/cli
+[232firecrawl-downloadfirecrawl/cli35.3K](https://skills.sh/firecrawl/cli/firecrawl-download)
+
+### firecrawl-download
+firecrawl/cli
+[233industrial-brutalist-uileonxlnx/taste-skill34.9K](https://skills.sh/leonxlnx/taste-skill/industrial-brutalist-ui)
+
+### industrial-brutalist-ui
+leonxlnx/taste-skill
+[234stitch-design-tasteleonxlnx/taste-skill34.8K](https://skills.sh/leonxlnx/taste-skill/stitch-design-taste)
+
+### stitch-design-taste
+leonxlnx/taste-skill
+[235shadcn-uigoogle-labs-code/stitch-skills34.3K](https://skills.sh/google-labs-code/stitch-skills/shadcn-ui)
+
+### shadcn-ui
+google-labs-code/stitch-skills
+[236firebase-ai-logicfirebase/agent-skills34.1K](https://skills.sh/firebase/agent-skills/firebase-ai-logic)
+
+### firebase-ai-logic
+firebase/agent-skills
+[237agentspaceagentspace-so/skills33.1K](https://skills.sh/agentspace-so/skills/agentspace)
+
+### agentspace
+agentspace-so/skills
+[238video-editagentspace-so/runcomfy-agent-skills32.9K](https://skills.sh/agentspace-so/runcomfy-agent-skills/video-edit)
+
+### video-edit
+agentspace-so/runcomfy-agent-skills
+[239happyhorse-1-0agentspace-so/runcomfy-agent-skills32.8K](https://skills.sh/agentspace-so/runcomfy-agent-skills/happyhorse-1-0)
+
+### happyhorse-1-0
+agentspace-so/runcomfy-agent-skills
+[240lead-magnetscoreyhaines31/marketingskills32.8K](https://skills.sh/coreyhaines31/marketingskills/lead-magnets)
+
+### lead-magnets
+coreyhaines31/marketingskills
+[241image-to-videoagentspace-so/runcomfy-agent-skills32.7K](https://skills.sh/agentspace-so/runcomfy-agent-skills/image-to-video)
+
+### image-to-video
+agentspace-so/runcomfy-agent-skills
+[250hyperframesheygen-com/hyperframes32.1K](https://skills.sh/heygen-com/hyperframes/hyperframes)
+
+### hyperframes
+heygen-com/hyperframes
+[251internal-commsanthropics/skills32.1K](https://skills.sh/anthropics/skills/internal-comms)
+
+### internal-comms
+anthropics/skills
+[252lark-approvalopen.feishu.cn32.0K](https://skills.sh/site/open.feishu.cn/lark-approval)
+
+### lark-approval
+open.feishu.cn
+[253lark-docopen.feishu.cn32.0K](https://skills.sh/site/open.feishu.cn/lark-doc)
+
+### lark-doc
+open.feishu.cn
+[254neon-postgresneondatabase/agent-skills32.0K](https://skills.sh/neondatabase/agent-skills/neon-postgres)
+
+### neon-postgres
+neondatabase/agent-skills
+[255lark-driveopen.feishu.cn32.0K](https://skills.sh/site/open.feishu.cn/lark-drive)
+
+### lark-drive
+open.feishu.cn
+[275nodejs-backend-patternswshobson/agents31.1K](https://skills.sh/wshobson/agents/nodejs-backend-patterns)
+
+### nodejs-backend-patterns
+wshobson/agents
+
+### Browse
+- [All skills](https://skills.sh/)
+- [Trending](https://skills.sh/trending)
+- [Hot](https://skills.sh/hot)
+- [Official](https://skills.sh/official)
+- [Security audits](https://skills.sh/audits)
+[All skills](https://skills.sh/)
+[Trending](https://skills.sh/trending)
+[Hot](https://skills.sh/hot)
+[Official](https://skills.sh/official)
+[Security audits](https://skills.sh/audits)
+
+### Topics
+- [React](https://skills.sh/topic/react)
+- [Next.js](https://skills.sh/topic/nextjs)
+- [Design & UI](https://skills.sh/topic/design)
+- [Mobile](https://skills.sh/topic/mobile)
+- [Agent workflows](https://skills.sh/topic/agent-workflows)
+- [Databases](https://skills.sh/topic/databases)
+- [Testing](https://skills.sh/topic/testing)
+- [Marketing](https://skills.sh/topic/marketing)
+- [All topics →](https://skills.sh/topic)
+[React](https://skills.sh/topic/react)
+[Next.js](https://skills.sh/topic/nextjs)
+[Design & UI](https://skills.sh/topic/design)
+[Mobile](https://skills.sh/topic/mobile)
+[Agent workflows](https://skills.sh/topic/agent-workflows)
+[Databases](https://skills.sh/topic/databases)
+[Testing](https://skills.sh/topic/testing)
+[Marketing](https://skills.sh/topic/marketing)
+[All topics →](https://skills.sh/topic)
+
+### Agents
+- [Claude Code](https://skills.sh/agent/claude-code)
+- [Cursor](https://skills.sh/agent/cursor)
+- [Codex](https://skills.sh/agent/codex)
+- [GitHub Copilot](https://skills.sh/agent/github-copilot)
+- [Windsurf](https://skills.sh/agent/windsurf)
+- [Gemini](https://skills.sh/agent/gemini)
+- [Cline](https://skills.sh/agent/cline)
+- [AMP](https://skills.sh/agent/amp)
+- [Antigravity](https://skills.sh/agent/antigravity)
+- [ClawdBot](https://skills.sh/agent/clawdbot)
+- [All agents →](https://skills.sh/agent)
+[Claude Code](https://skills.sh/agent/claude-code)
+[Cursor](https://skills.sh/agent/cursor)
+[Codex](https://skills.sh/agent/codex)
+[GitHub Copilot](https://skills.sh/agent/github-copilot)
+[Windsurf](https://skills.sh/agent/windsurf)
+[Gemini](https://skills.sh/agent/gemini)
+[Cline](https://skills.sh/agent/cline)
+[AMP](https://skills.sh/agent/amp)
+[Antigravity](https://skills.sh/agent/antigravity)
+[ClawdBot](https://skills.sh/agent/clawdbot)
+[All agents →](https://skills.sh/agent)
+
+### Docs
+- [Overview](https://skills.sh/docs)
+- [CLI](https://skills.sh/docs/cli)
+- [API](https://skills.sh/docs/api)
+- [FAQ](https://skills.sh/docs/faq)
+[Overview](https://skills.sh/docs)
+[CLI](https://skills.sh/docs/cli)
+[API](https://skills.sh/docs/api)
+[FAQ](https://skills.sh/docs/faq)
+
+### Project
+- [About](https://skills.sh/about)
+- [Contact](https://skills.sh/contact)
+- [Privacy](https://skills.sh/privacy)
+- [Terms](https://skills.sh/terms)
+- [GitHub](https://github.com/vercel-labs/skills)
+[About](https://skills.sh/about)
+[Contact](https://skills.sh/contact)
+[Privacy](https://skills.sh/privacy)
+[Terms](https://skills.sh/terms)
+[GitHub](https://github.com/vercel-labs/skills)
+[Vercel](https://vercel.com)
+[GitHub](https://github.com/vercel-labs/skills)

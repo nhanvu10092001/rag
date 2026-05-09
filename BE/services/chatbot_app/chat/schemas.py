@@ -3,9 +3,18 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 
+from pydantic import BaseModel, Field, validator
+
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1, max_length=10000)
     thread_id: Optional[str] = None
+    model: Optional[str] = Field(None, description="LLM model to use (e.g. gpt-4o, gpt-4o-mini)")
+
+    @validator('message')
+    def message_not_empty(cls, v):
+        if not v.strip():
+            raise ValueError('Message cannot be empty or whitespace only')
+        return v.strip()
 
 
 class StreamChunk(BaseModel):
@@ -16,8 +25,16 @@ class StreamChunk(BaseModel):
 
 
 class CreateThreadRequest(BaseModel):
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, max_length=200)
 
+class UpdateThreadRequest(BaseModel):
+    title: str = Field(..., max_length=200)
+
+    @validator('title')
+    def title_not_empty(cls, v):
+        if not v.strip():
+            raise ValueError('Title cannot be empty or whitespace only')
+        return v.strip()
 
 class ThreadResponse(BaseModel):
     thread_id: str
@@ -32,3 +49,12 @@ class ChatMessageHistory(BaseModel):
     content: str
     created_at: datetime
     metadata: Optional[Dict[str, Any]] = None
+
+
+class MessageSearchResponse(BaseModel):
+    id: int
+    thread_id: str
+    thread_title: Optional[str] = None
+    role: str
+    content: str
+    created_at: datetime

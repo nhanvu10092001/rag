@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
 import {
-  Box, Card, TextField, Typography, Alert, Switch, Grid, Button,
+  Box, Card, TextField, Typography, Alert, Switch, Grid, Button, useTheme
 } from "@mui/material";
 import FacebookIcon from "@mui/icons-material/Facebook";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import GoogleIcon from "@mui/icons-material/Google";
 import { useAuth } from "../context/AuthContext";
 
-const bgImage = "https://images.unsplash.com/photo-1497294815431-9365093b7331?auto=format&fit=crop&w=1920&q=80";
+const bgImage = "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80";
 
 export default function SignIn() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const theme = useTheme();
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,86 +38,94 @@ export default function SignIn() {
       {/* Full-screen background image with dark gradient overlay */}
       <Box sx={{
         position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", zIndex: 0,
-        backgroundImage: `linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url(${bgImage})`,
+        backgroundImage: `linear-gradient(rgba(17, 24, 39, 0.7), rgba(17, 24, 39, 0.8)), url(${bgImage})`,
         backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat",
       }} />
 
       {/* Centered card */}
-      <Box sx={{
+      <Box className="animate-fade-in-up" sx={{
         position: "relative", zIndex: 1,
         width: "100%", minHeight: "100vh",
         display: "flex", alignItems: "center", justifyContent: "center",
-        px: 1,
+        px: 2,
       }}>
-        <Card sx={{
-          width: "100%", maxWidth: 420, overflow: "visible",
-          borderRadius: 3,
-          boxShadow: "0 20px 27px 0 rgba(0,0,0,.05)",
-        }}>
-          {/* Floating gradient header — overlaps card top */}
-          <Box sx={{
-            mx: 2, mt: -3, p: 2, mb: 1,
-            textAlign: "center", borderRadius: 3,
-            background: "linear-gradient(195deg, #49a3f1, #1A73E8)",
-            boxShadow: "0 4px 20px 0 rgba(0,0,0,.14), 0 7px 10px -5px rgba(26,115,232,.4)",
+        <Card 
+          className={theme.palette.mode === "dark" ? "glass-effect-dark" : "glass-effect"}
+          sx={{
+            width: "100%", maxWidth: 440, overflow: "visible",
+            borderRadius: 4,
+            border: "1px solid rgba(255,255,255,0.1)",
+            background: theme.palette.mode === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255, 255, 255, 0.8)",
+            backdropFilter: "blur(20px)",
+            boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5)",
           }}>
-            <Typography variant="h4" fontWeight="medium" color="#fff" mt={1}>
-              Sign in
+          {/* Floating gradient header */}
+          <Box sx={{
+            mx: 3, mt: -4, p: 3, mb: 1,
+            textAlign: "center", borderRadius: 3,
+            background: "linear-gradient(135deg, #4F46E5, #7C3AED)",
+            boxShadow: "0 10px 20px -5px rgba(124, 58, 237, 0.5)",
+          }}>
+            <Typography variant="h4" fontWeight="bold" color="#fff">
+              Welcome Back
             </Typography>
-            <Grid container spacing={3} justifyContent="center" sx={{ mt: 1, mb: 2 }}>
+            <Typography variant="subtitle2" color="rgba(255,255,255,0.8)" mt={0.5}>
+              Sign in to continue to 
+            </Typography>
+            <Grid container spacing={3} justifyContent="center" sx={{ mt: 1, mb: 0 }}>
               {[FacebookIcon, GitHubIcon, GoogleIcon].map((SocialIcon, i) => (
                 <Grid item xs={2} key={i}>
-                  <Typography component="a" href="#" variant="body1" sx={{ color: "#fff" }}>
+                  <Box component="a" href="#" sx={{ 
+                    color: "#fff", 
+                    transition: "transform 0.2s", 
+                    display: "inline-block",
+                    "&:hover": { transform: "scale(1.2)" } 
+                  }}>
                     <SocialIcon />
-                  </Typography>
+                  </Box>
                 </Grid>
               ))}
             </Grid>
           </Box>
 
           {/* Form */}
-          <Box component="form" onSubmit={handleSubmit} sx={{ pt: 4, pb: 3, px: 3 }}>
-            {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>{error}</Alert>}
+          <Box component="form" onSubmit={handleSubmit} sx={{ pt: 3, pb: 4, px: 4 }}>
+            {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{error}</Alert>}
 
-            <Box mb={2}>
+            <Box mb={3}>
               <TextField label="Username" variant="outlined" fullWidth
-                value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+                value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} 
+                sx={{ bgcolor: theme.palette.mode === "dark" ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.5)", borderRadius: 3 }}
+              />
             </Box>
             <Box mb={2}>
               <TextField label="Password" type="password" variant="outlined" fullWidth
-                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} 
+                sx={{ bgcolor: theme.palette.mode === "dark" ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.5)", borderRadius: 3 }}
+              />
             </Box>
 
             <Box display="flex" alignItems="center" ml={-1}>
-              <Switch checked={rememberMe} onChange={() => setRememberMe(!rememberMe)} />
-              <Typography variant="button" fontWeight="regular" color="text.secondary"
+              <Switch checked={rememberMe} onChange={() => setRememberMe(!rememberMe)} color="primary" />
+              <Typography variant="body2" fontWeight="500" color="text.secondary"
                 onClick={() => setRememberMe(!rememberMe)}
-                sx={{ cursor: "pointer", userSelect: "none", ml: -1 }}>
-                &nbsp;&nbsp;Remember me
+                sx={{ cursor: "pointer", userSelect: "none", ml: -0.5 }}>
+                Remember me
               </Typography>
             </Box>
 
-            <Box mt={4} mb={1}>
-              <Button type="submit" fullWidth disabled={loading}
-                sx={{
-                  py: 1.5, color: "#fff", fontWeight: 700, fontSize: 12,
-                  background: "linear-gradient(195deg, #49a3f1, #1A73E8)",
-                  boxShadow: "0 3px 3px 0 rgba(26,115,232,.15), 0 3px 1px -2px rgba(26,115,232,.2), 0 1px 5px 0 rgba(26,115,232,.15)",
-                  "&:hover": {
-                    background: "linear-gradient(195deg, #1A73E8, #115293)",
-                    boxShadow: "0 14px 26px -12px rgba(26,115,232,.42), 0 4px 23px 0 rgba(0,0,0,.12), 0 8px 10px -5px rgba(26,115,232,.2)",
-                  },
-                  borderRadius: 2, textTransform: "uppercase", letterSpacing: 1,
-                }}>
-                {loading ? "Signing in..." : "sign in"}
+            <Box mt={4} mb={2}>
+              <Button type="submit" fullWidth disabled={loading} variant="contained" color="primary"
+                sx={{ py: 1.5, fontSize: 15, letterSpacing: 1 }}>
+                {loading ? "Signing in..." : "Sign In"}
               </Button>
             </Box>
 
             <Box mt={3} mb={1} textAlign="center">
-              <Typography variant="button" color="text.secondary" fontWeight="regular">
+              <Typography variant="body2" color="text.secondary" fontWeight="medium">
                 Don&apos;t have an account?{" "}
-                <Typography component={RouterLink} to="/sign-up" variant="button" color="#1A73E8"
-                  fontWeight="medium" sx={{ textDecoration: "none", cursor: "pointer" }}>
+                <Typography component={RouterLink} to="/sign-up" variant="body2" color="primary.main"
+                  fontWeight="bold" sx={{ textDecoration: "none", cursor: "pointer", "&:hover": { textDecoration: "underline" } }}>
                   Sign up
                 </Typography>
               </Typography>

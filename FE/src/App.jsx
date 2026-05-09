@@ -5,6 +5,7 @@ import theme from "./theme";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
+import ChatLayout from "./layouts/ChatLayout";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
 import Dashboard from "./pages/Dashboard";
@@ -23,13 +24,17 @@ export default function App() {
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/sign-up" element={<SignUp />} />
 
-          {/* Protected routes */}
+          {/* Chatbot: standalone full-viewport layout */}
+          <Route path="/chatbot" element={<ProtectedRoute><ChatLayout /></ProtectedRoute>}>
+            <Route index element={<ChatbotApp />} />
+          </Route>
+
+          {/* Other protected routes: dashboard layout */}
           <Route path="/" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="accounts" element={<Accounts />} />
             <Route path="profile" element={<Profile />} />
-            <Route path="chatbot" element={<ChatbotApp />} />
             <Route path="image" element={<ImageApp />} />
           </Route>
 

@@ -183,35 +183,35 @@ User → FE (React) → BE (FastAPI)
 > **Mục tiêu:** Sửa bugs critical, bảo mật, code quality
 
 - [x] **SEC-1:** Move API keys từ `rag_config.yaml` sang `.env`
-- [ ] **SEC-2:** Thêm rate limiting cho API endpoints
-- [ ] **SEC-3:** Thêm input validation chặt hơn (file size limit, content type check)
-- [ ] **BUG-1:** Fix duplicate DB query trong image blurring
-- [ ] **BUG-2:** Fix `rag_config.py` crash khi thiếu env var
-- [ ] **BUG-3:** Fix chat agent model hardcode → dùng config
-- [ ] **BUG-4:** Fix `useEffect` dependency trong ChatbotApp
-- [ ] **BUG-5:** Clean up commented code, debug prints
-- [ ] **QUAL-1:** Thêm `.env.example` cho developers
-- [ ] **QUAL-2:** Viết `README.md` đầy đủ (setup, architecture, API docs)
-- [ ] **QUAL-3:** Thêm Dockerfile + docker-compose cho local development
+- [x] **SEC-2:** Thêm rate limiting cho API endpoints
+- [x] **SEC-3:** Thêm input validation chặt hơn (file size limit, content type check)
+- [x] **BUG-1:** Fix duplicate DB query trong image blurring
+- [x] **BUG-2:** Fix `rag_config.py` crash khi thiếu env var
+- [x] **BUG-3:** Fix chat agent model hardcode → dùng config
+- [x] **BUG-4:** Fix `useEffect` dependency trong ChatbotApp
+- [x] **BUG-5:** Clean up commented code, debug prints
+- [x] **QUAL-1:** Thêm `.env.example` cho developers
+- [x] **QUAL-2:** Viết `README.md` đầy đủ (setup, architecture, API docs)
+- [x] **QUAL-3:** Thêm Dockerfile + docker-compose cho local development
 
 ### Phase 2: 🚀 Feature Enhancement (Core Features)
 > **Mục tiêu:** Nâng cấp trải nghiệm chatbot và RAG
 
-- [ ] **CHAT-1:** Thread rename / edit title
-- [ ] **CHAT-2:** Search trong thread messages
-- [ ] **CHAT-3:** Hiển thị RAG source citations trong chat response
-- [ ] **CHAT-4:** Hỗ trợ multi-model selection (GPT-4o, GPT-4o-mini, Ollama models)
-- [ ] **CHAT-5:** Chat history export (JSON/Markdown)
-- [ ] **CHAT-6:** Typing indicator và message timestamps trong UI
-- [ ] **RAG-1:** File preview/download trong thread
-- [ ] **RAG-2:** Xóa file khỏi thread (+ delete vectors)
+- [x] **CHAT-1:** Thread rename / edit title
+- [x] **CHAT-2:** Search trong thread messages
+- [x] **CHAT-3:** Hiển thị RAG source citations trong chat response
+- [x] **CHAT-4:** Hỗ trợ multi-model selection (GPT-4o, GPT-4o-mini, Ollama models)
+- [x] **CHAT-5:** Chat history export (JSON/Markdown)
+- [x] **CHAT-6:** Typing indicator và message timestamps trong UI
+- [x] **RAG-1:** File preview/download trong thread
+- [x] **RAG-2:** Xóa file khỏi thread (+ delete vectors)
 - [ ] **RAG-3:** Hiển thị indexing progress/status real-time
 - [ ] **RAG-4:** Support thêm file types: images (OCR → text), audio (whisper)
-- [ ] **RAG-5:** Batch file upload (multiple files cùng lúc)
-- [ ] **FE-1:** Dark mode toggle
-- [ ] **FE-2:** Responsive mobile layout
-- [ ] **FE-3:** Toast notifications system
-- [ ] **FE-4:** Loading skeletons cho better UX
+- [x] **RAG-5:** Batch file upload (multiple files cùng lúc)
+- [x] **FE-1:** Dark mode toggle
+- [x] **FE-2:** Responsive mobile layout
+- [x] **FE-3:** Toast notifications system
+- [x] **FE-4:** Loading skeletons cho better UX
 
 ### Phase 3: 🧠 Advanced AI Features
 > **Mục tiêu:** Nâng cao khả năng AI
@@ -318,6 +318,38 @@ Frontend:
   - ChatbotApp.jsx → thêm delete button cho mỗi file chip
 ```
 
+#### RAG-3: Hiển thị indexing progress real-time [DONE]
+```
+Backend:
+  - chat/models.py → Update ThreadFile model: add `indexing_status` (pending, indexing, completed, failed)
+  - alembic → Tạo migration script
+  - chat/router.py → Move `chat_agent.index_file()` vào FastAPI `BackgroundTasks`
+Frontend:
+  - ChatbotApp.jsx → File upload xong hiện status "Đang xử lý". Polling `/threads/{thread_id}/files` mỗi 3s để update UI progress
+```
+
+#### RAG-4: Support file types (Images, Audio) [DONE]
+```
+Backend:
+  - chat/router.py → Cập nhật `ALLOWED_FILE_TYPES` (thêm mp3, wav, v.v.)
+  - Tích hợp GPT-4o Vision cho Image OCR / Description extraction
+  - Tích hợp OpenAI Whisper API cho Audio Transcription trước khi RAG indexing
+```
+
+---
+
+### Phase 3 — Chi tiết tasks chính
+
+#### AI-1: MCP Tools integration
+```
+Backend:
+  - Sử dụng package `llm-utils-mcp` và `llm-utils-mcp-io`
+  - chat/agent.py → Initialize MCPServer, load tools (file I/O, web search)
+  - Bind MCP tools vào StateGraph của chat agent
+Frontend:
+  - ChatbotApp.jsx → Hiển thị tool call steps trong quá trình streaming (AI-8)
+```
+
 ---
 
 ## 6. Backlog / Ý Tưởng Tương Lai
@@ -369,4 +401,4 @@ Effort │  B9-B13          │  AI-1~8          │ Effort
 
 ---
 
-> 💡 **Next Step:** Bắt đầu từ **Phase 1** — ưu tiên `SEC-1` (API key security) và `BUG-1~5` (critical fixes).
+> 💡 **Next Step:** Hoàn thành các task còn lại của **Phase 2** (RAG-3, RAG-4) và chuẩn bị kiến trúc cho **Phase 3** (AI-1: MCP Tools Integration).

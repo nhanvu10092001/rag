@@ -51,7 +51,7 @@ export default function DashboardLayout() {
     }
   }, []);
 
-  // Schedule closing the sidebar with a small delay (so fast mouse moves don't flicker)
+  // Schedule closing the sidebar with a small delay
   const scheduleClose = useCallback(() => {
     cancelClose();
     closeTimerRef.current = setTimeout(() => {
@@ -72,7 +72,7 @@ export default function DashboardLayout() {
     <Box
       sx={{
         height: "100%", display: "flex", flexDirection: "column",
-        background: "linear-gradient(195deg, #42424a, #191919)",
+        background: "linear-gradient(145deg, #111827 0%, #0B0F19 100%)",
         color: "#fff",
       }}
       onMouseEnter={handleDrawerMouseEnter}
@@ -80,48 +80,50 @@ export default function DashboardLayout() {
     >
       {/* Brand */}
       <Box sx={{ pt: 3, pb: 1, px: 4, textAlign: "center" }}>
-        <Box component={NavLink} to="/" sx={{ display: "flex", alignItems: "center", textDecoration: "none", gap: 1 }}>
-          <Box sx={{ width: 32, height: 32, borderRadius: "50%",
-            background: "linear-gradient(195deg, #49a3f1, #1A73E8)",
+        <Box component={NavLink} to="/" sx={{ display: "flex", alignItems: "center", textDecoration: "none", gap: 1.5 }}>
+          <Box sx={{ width: 34, height: 34, borderRadius: "8px",
+            background: "linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)",
+            boxShadow: "0 4px 10px rgba(79, 70, 229, 0.4)",
             display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: 14 }}>F</Typography>
+            <Typography sx={{ color: "#fff", fontWeight: 800, fontSize: 16 }}>F</Typography>
           </Box>
-          <Typography variant="button" fontWeight="medium" color="#fff" sx={{ letterSpacing: 1 }}>
-             Dashboard
+          <Typography variant="h6" fontWeight="700" color="#fff" sx={{ letterSpacing: 0.5 }}>
+            
           </Typography>
         </Box>
       </Box>
 
-      <Divider light sx={{ background: "rgba(255,255,255,.2)", mx: 2 }} />
+      <Divider light sx={{ background: "rgba(255,255,255,.08)", mx: 2, my: 1.5 }} />
 
       {/* Nav Items */}
       <List sx={{ flex: 1, px: 2, py: 1 }}>
         {menuItems.map((item, idx) => {
           if (item.type === "divider") {
-            return <Divider key={`divider-${idx}`} light sx={{ background: "rgba(255,255,255,.2)", my: 1, mx: 1 }} />;
+            return <Divider key={`divider-${idx}`} light sx={{ background: "rgba(255,255,255,.08)", my: 1.5, mx: 1 }} />;
           }
           const isActive = location.pathname.startsWith(item.path);
           return (
-            <ListItem key={item.key} disablePadding sx={{ mb: 0.3 }}>
+            <ListItem key={item.key} disablePadding sx={{ mb: 0.8 }}>
               <ListItemButton
                 component={NavLink} to={item.path}
                 onClick={() => setSidebarOpen(false)}
                 sx={{
-                  borderRadius: 2, py: 1.2, px: 2,
+                  borderRadius: 2.5, py: 1.2, px: 2,
+                  transition: "all 0.2s ease-in-out",
                   ...(isActive
                     ? {
-                        background: "linear-gradient(195deg, #49a3f1, #1A73E8)",
-                        boxShadow: "0 4px 20px 0 rgba(0,0,0,.14), 0 7px 10px -5px rgba(26,115,232,.4)",
-                        "&:hover": { background: "linear-gradient(195deg, #49a3f1, #1A73E8)" },
+                        background: "linear-gradient(135deg, #4F46E5, #7C3AED)",
+                        boxShadow: "0 4px 14px 0 rgba(124, 58, 237, 0.39)",
+                        "&:hover": { background: "linear-gradient(135deg, #4338CA, #6D28D9)" },
                       }
                     : {
-                        "&:hover": { background: "rgba(255,255,255,.1)" },
+                        "&:hover": { background: "rgba(255,255,255,.05)", transform: "translateX(4px)" },
                       }),
                 }}
               >
-                <ListItemIcon sx={{ minWidth: 36, color: "#fff" }}>{item.icon}</ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: isActive ? "#fff" : "rgba(255,255,255,0.7)" }}>{item.icon}</ListItemIcon>
                 <ListItemText primary={item.text}
-                  primaryTypographyProps={{ fontSize: 14, fontWeight: isActive ? 600 : 400, color: "#fff" }} />
+                  primaryTypographyProps={{ fontSize: 14, fontWeight: isActive ? 600 : 500, color: isActive ? "#fff" : "rgba(255,255,255,0.7)" }} />
               </ListItemButton>
             </ListItem>
           );
@@ -131,7 +133,7 @@ export default function DashboardLayout() {
   );
 
   return (
-    <Box sx={{ display: "flex", height: "100vh", background: "#f0f2f5", overflow: "hidden" }}>
+    <Box sx={{ display: "flex", height: "100vh", bgcolor: "background.default", overflow: "hidden" }}>
       {/* Invisible hover trigger zone at the left edge */}
       {!sidebarOpen && (
         <Box
@@ -150,18 +152,21 @@ export default function DashboardLayout() {
         variant="temporary"
         ModalProps={{
           keepMounted: true,
-          // Make the backdrop transparent so hover-out works naturally
           slotProps: { backdrop: { sx: { backgroundColor: "transparent" } } },
         }}
         sx={{
           "& .MuiDrawer-paper": {
             width: DRAWER_WIDTH,
             border: "none",
-            ...(isMobile ? {} : {
+            bgcolor: "transparent",
+            ...(isMobile ? {
+              bgcolor: "#111827",
+            } : {
               m: 2,
-              borderRadius: 3,
+              borderRadius: 4,
               height: "calc(100vh - 32px)",
-              boxShadow: "0 10px 30px -12px rgba(0,0,0,.42), 0 4px 25px 0 rgba(0,0,0,.12), 0 8px 10px -5px rgba(0,0,0,.2)",
+              boxShadow: "0 20px 40px -10px rgba(0,0,0,.5)",
+              border: "1px solid rgba(255,255,255,0.05)",
             }),
           },
         }}
@@ -170,56 +175,63 @@ export default function DashboardLayout() {
       </Drawer>
 
       {/* Main content */}
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, transition: "margin 0.3s ease" }}>
         {/* Navbar */}
         <AppBar position="sticky" elevation={0}
           sx={{
-            background: "rgba(255,255,255,.8)", backdropFilter: "saturate(200%) blur(30px)",
-            boxShadow: "none", borderRadius: 3, mx: 0, mt: 1, px: 2,
+            background: theme.palette.mode === "dark" ? "rgba(17, 24, 39, 0.7)" : "rgba(255, 255, 255, 0.7)", 
+            backdropFilter: "saturate(200%) blur(20px)",
+            border: `1px solid ${theme.palette.mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.4)"}`,
+            boxShadow: theme.palette.mode === "dark" ? "0 4px 20px rgba(0,0,0,0.3)" : "0 4px 20px rgba(0,0,0,0.05)", 
+            borderRadius: 4, mx: isMobile ? 1 : 3, mt: 2, px: 2,
             position: "relative",
           }}>
-          <Toolbar sx={{ justifyContent: "space-between", minHeight: "56px !important" }}>
+          <Toolbar sx={{ justifyContent: "space-between", minHeight: "64px !important" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Tooltip title="Menu">
-                <IconButton onClick={() => setSidebarOpen(true)} size="small" sx={{ mr: 0.5 }}>
-                  <MenuIcon fontSize="small" />
+                <IconButton onClick={() => setSidebarOpen(true)} size="small" sx={{ mr: 1, color: "text.primary" }}>
+                  <MenuIcon />
                 </IconButton>
               </Tooltip>
               <Box>
-                <Breadcrumbs sx={{ "& .MuiBreadcrumbs-separator": { mx: 0.5 } }}>
+                <Breadcrumbs sx={{ "& .MuiBreadcrumbs-separator": { mx: 0.5, color: "text.secondary" } }}>
                   <Typography component={NavLink} to="/dashboard"
-                    sx={{ display: "flex", alignItems: "center", color: "text.secondary", textDecoration: "none", fontSize: 14 }}>
-                    <HomeIcon sx={{ fontSize: 18, mr: 0.3 }} />
+                    sx={{ display: "flex", alignItems: "center", color: "text.secondary", textDecoration: "none", fontSize: 13, transition: "color 0.2s", "&:hover": { color: "primary.main" } }}>
+                    <HomeIcon sx={{ fontSize: 16, mr: 0.5 }} />
                   </Typography>
-                  <Typography variant="body2" color="text.primary" fontWeight={600} sx={{ fontSize: 14 }}>
+                  <Typography variant="body2" color="text.primary" fontWeight={600} sx={{ fontSize: 13 }}>
                     {currentPage}
                   </Typography>
                 </Breadcrumbs>
-                <Typography variant="h6" color="text.primary" fontWeight="bold" sx={{ fontSize: 16 }}>
+                <Typography variant="h6" color="text.primary" fontWeight="bold" sx={{ fontSize: 18, mt: 0.2 }}>
                   {currentPage}
                 </Typography>
               </Box>
             </Box>
 
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Box sx={{
-                display: "flex", alignItems: "center", border: "1px solid #d2d6da",
-                borderRadius: 2, px: 1.5, py: 0.3, mr: 1,
+                display: "flex", alignItems: "center", 
+                border: `1px solid ${theme.palette.divider}`,
+                bgcolor: theme.palette.mode === "dark" ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.5)",
+                borderRadius: 3, px: 2, py: 0.5, mr: 1,
+                transition: "all 0.2s",
+                "&:focus-within": { borderColor: "primary.main", boxShadow: "0 0 0 2px rgba(79,70,229,0.2)" }
               }}>
-                <SearchIcon sx={{ fontSize: 18, color: "text.secondary", mr: 0.5 }} />
-                <InputBase placeholder="Search" sx={{ fontSize: 14 }} />
+                <SearchIcon sx={{ fontSize: 18, color: "text.secondary", mr: 1 }} />
+                <InputBase placeholder="Search here" sx={{ fontSize: 14, color: "text.primary", width: 160 }} />
               </Box>
-              <IconButton size="small" onClick={(e) => setAnchorEl(e.currentTarget)}>
-                <Avatar sx={{ width: 28, height: 28, bgcolor: "transparent" }}>
-                  <PersonIcon sx={{ color: "text.secondary", fontSize: 20 }} />
+              <IconButton size="small" onClick={(e) => setAnchorEl(e.currentTarget)} sx={{ color: "text.secondary" }}>
+                <Avatar sx={{ width: 32, height: 32, bgcolor: theme.palette.mode === "dark" ? "#1F2937" : "#F3F4F6", color: "text.primary" }}>
+                  <PersonIcon sx={{ fontSize: 18 }} />
                 </Avatar>
               </IconButton>
-              <IconButton size="small">
-                <SettingsIcon sx={{ fontSize: 20, color: "text.secondary" }} />
+              <IconButton size="small" sx={{ color: "text.secondary" }}>
+                <SettingsIcon sx={{ fontSize: 20 }} />
               </IconButton>
-              <IconButton size="small">
+              <IconButton size="small" sx={{ color: "text.secondary" }}>
                 <Badge badgeContent={1} color="error" sx={{ "& .MuiBadge-badge": { fontSize: 9, height: 16, minWidth: 16 } }}>
-                  <NotificationsIcon sx={{ fontSize: 20, color: "text.secondary" }} />
+                  <NotificationsIcon sx={{ fontSize: 20 }} />
                 </Badge>
               </IconButton>
             </Box>
@@ -227,31 +239,31 @@ export default function DashboardLayout() {
             <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}
               transformOrigin={{ vertical: "top", horizontal: "right" }}
               anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-              PaperProps={{ sx: { borderRadius: 2, minWidth: 180, mt: 1 } }}>
-              <Box px={2} py={1}>
+              PaperProps={{ sx: { borderRadius: 3, minWidth: 200, mt: 1, boxShadow: "0 10px 40px rgba(0,0,0,0.2)" } }}>
+              <Box px={2} py={1.5}>
                 <Typography variant="body2" fontWeight={600}>{user?.username}</Typography>
                 <Typography variant="caption" color="text.secondary">{user?.email}</Typography>
               </Box>
               <Divider />
-              <MenuItem onClick={() => { setAnchorEl(null); navigate("/profile"); }}>
-                <PersonIcon sx={{ mr: 1, fontSize: 18 }} /> Profile
+              <MenuItem onClick={() => { setAnchorEl(null); navigate("/profile"); }} sx={{ py: 1.2 }}>
+                <PersonIcon sx={{ mr: 1.5, fontSize: 18, color: "text.secondary" }} /> Profile
               </MenuItem>
-              <MenuItem onClick={() => { setAnchorEl(null); logout(); navigate("/sign-in"); }}>
-                <LogoutIcon sx={{ mr: 1, fontSize: 18 }} /> Logout
+              <MenuItem onClick={() => { setAnchorEl(null); logout(); navigate("/sign-in"); }} sx={{ py: 1.2 }}>
+                <LogoutIcon sx={{ mr: 1.5, fontSize: 18, color: "text.secondary" }} /> Logout
               </MenuItem>
             </Menu>
           </Toolbar>
         </AppBar>
 
         {/* Page Content */}
-        <Box sx={{ flex: 1, p: isChatbot ? 1 : 3, pt: isChatbot ? 1 : 2, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
+        <Box sx={{ flex: 1, p: isChatbot ? 1 : 3, pt: isChatbot ? 1 : 3, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
           <Outlet />
         </Box>
 
-        {/* Footer — hidden on chatbot page to maximize space */}
+        {/* Footer */}
         {!isChatbot && (
           <Box sx={{ py: 2, px: 3, textAlign: "center" }}>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" fontWeight={500}>
               © {new Date().getFullYear()}  — Made with ❤️
             </Typography>
           </Box>

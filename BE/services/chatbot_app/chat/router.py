@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Request, Depends, File, UploadFile
+from fastapi import APIRouter, HTTPException, status, Request, Depends, File, UploadFile, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -6,15 +6,18 @@ from .schemas import (
     ChatRequest,
     StreamChunk,
     CreateThreadRequest,
+    UpdateThreadRequest,
     ThreadResponse,
     ChatMessageHistory,
+    MessageSearchResponse,
 )
 from .agent import chat_agent
 from .models import ThreadFile
 from .thread_manager import thread_manager
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
-from auth.service import get_user_openai_key
+from auth.service import get_user_api_key
+from services.model_service import list_available_models, get_model_by_id, validate_user_model_access
 from misc import s3_client
 from const import FS_BUCKET, S3_FILE_ROOT_PATH
 from logs import logger
@@ -24,6 +27,8 @@ import uuid
 import os
 from typing import AsyncGenerator, List
 
+
+from middleware.rate_limit import limiter
 
 router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])
 
@@ -37,6 +42,11 @@ ALLOWED_FILE_TYPES = {
     "image/jpeg",
     "image/gif",
     "image/webp",
+    "audio/mpeg",
+    "audio/wav",
+    "audio/ogg",
+    "audio/mp4",
+    "audio/x-m4a",
 }
 
 
@@ -65,19 +75,35 @@ def _get_thread_file_names(thread_id: str, db: Session) -> list[str]:
     return [f.file_name for f in files if f.file_name]
 
 
-def _get_api_key_or_raise(user_id: int, db: Session) -> str:
-    """Return the user's decrypted OpenAI API key, or raise HTTP 400."""
-    from fastapi import HTTPException
-    key = get_user_openai_key(user_id, db)
+def _get_api_key_or_raise(user_id: int, provider: str, db: Session) -> str:
+    """Return the user's decrypted API key for the given provider, or raise HTTP 400."""
+    key = get_user_api_key(user_id, provider, db)
     if not key:
+        from auth.service import PROVIDER_DISPLAY_NAMES
+        provider_name = PROVIDER_DISPLAY_NAMES.get(provider, provider)
         raise HTTPException(
             status_code=400,
-            detail="OpenAI API key not configured. Please set it in Settings.",
+            detail=f"{provider_name} API key not configured. Please set it in Settings → API Keys.",
         )
     return key
 
 
+@router.get("/models")
+async def get_available_models(
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """Return the list of AI models available to the current user.
+
+    Only models whose provider the user has an active API key for are shown.
+    """
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    return list_available_models(current_user.id, db_session)
+
+
 @router.post("/chat/stream")
+@limiter.limit("20/minute")
 async def stream_chat(
     chat_request: ChatRequest,
     request: Request,
@@ -103,13 +129,16 @@ async def stream_chat(
         logger.debug(f"Storing user message in thread {thread_id}")
         await thread_manager.add_message(thread_id, "user", chat_request.message, db_session)
 
-        # Resolve user's API key
-        api_key = _get_api_key_or_raise(current_user.id, db_session)
+        # Resolve model provider and API key
+        selected_model = chat_request.model or "gpt-4o-mini"
+        model_info = get_model_by_id(selected_model, db_session)
+        provider = model_info["provider"] if model_info else "openai"
+        api_key = _get_api_key_or_raise(current_user.id, provider, db_session)
 
         # Check if thread has RAG-indexed files
         has_rag_files = _thread_has_indexed_files(thread_id, db_session)
         uploaded_file_names = _get_thread_file_names(thread_id, db_session) if has_rag_files else []
-        logger.info(f"Thread {thread_id} has_rag_files={has_rag_files}, files={uploaded_file_names}")
+        logger.info(f"Thread {thread_id} has_rag_files={has_rag_files}, files={uploaded_file_names}, model={selected_model}, provider={provider}")
 
         async def generate_stream() -> AsyncGenerator[str, None]:
             assistant_response = ""
@@ -129,6 +158,8 @@ async def stream_chat(
                     config=config,
                     has_rag_files=has_rag_files,
                     uploaded_file_names=uploaded_file_names,
+                    model_name=selected_model,
+                    provider=provider,
                 ):
                     logger.debug(f"Received chunk type: {chunk['type']}")
                     if chunk["type"] == "content":
@@ -231,6 +262,36 @@ async def get_user_threads(
         )
 
 
+@router.get("/messages/search", response_model=List[MessageSearchResponse])
+async def search_messages(
+    q: str,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """Search messages across all threads for the current user.
+
+    Query Parameters:
+        q: The search term (case-insensitive partial match).
+    """
+    if not q or not q.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Search query 'q' is required and cannot be empty.",
+        )
+    try:
+        token = gettoken(request)
+        current_user = get_user_from_token(token, db_session)
+        user_id = str(current_user.id)
+
+        return await thread_manager.search_messages(user_id, q.strip(), db_session)
+    except Exception as e:
+        logger.error(f"Message search error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Search failed: {str(e)}",
+        )
+
+
 @router.get("/threads/{thread_id}/messages", response_model=List[ChatMessageHistory])
 async def get_thread_messages(
     thread_id: str,
@@ -255,7 +316,92 @@ async def get_thread_messages(
         )
 
 
-@router.delete("/threads/{thread_id}")
+@router.get("/threads/{thread_id}/export")
+async def export_thread(
+    thread_id: str,
+    request: Request,
+    format: str = "json",
+    db_session: Session = Depends(get_db),
+):
+    """Export a thread's chat history as JSON or Markdown.
+
+    Query Parameters:
+        format: 'json' (default) or 'markdown'
+    """
+    try:
+        token = gettoken(request)
+        current_user = get_user_from_token(token, db_session)
+        user_id = str(current_user.id)
+
+        messages = await thread_manager.get_thread_messages(thread_id, user_id, db_session)
+
+        # Get thread title
+        from .models import ChatThread
+        thread = db_session.query(ChatThread).filter(
+            ChatThread.thread_id == thread_id,
+        ).first()
+        title = thread.title if thread else "Untitled"
+
+        if format == "markdown":
+            lines = [f"# {title}\n"]
+            for msg in messages:
+                role_label = "**You**" if msg.role == "user" else "****"
+                ts = msg.created_at.strftime("%Y-%m-%d %H:%M") if msg.created_at else ""
+                lines.append(f"### {role_label} — {ts}\n\n{msg.content}\n\n---\n")
+            content = "\n".join(lines)
+            from fastapi.responses import Response
+            return Response(
+                content=content,
+                media_type="text/markdown",
+                headers={"Content-Disposition": f'attachment; filename="{thread_id}.md"'},
+            )
+        else:
+            export_data = {
+                "thread_id": thread_id,
+                "title": title,
+                "messages": [
+                    {
+                        "role": msg.role,
+                        "content": msg.content,
+                        "created_at": msg.created_at.isoformat() if msg.created_at else None,
+                    }
+                    for msg in messages
+                ],
+            }
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                content=export_data,
+                headers={"Content-Disposition": f'attachment; filename="{thread_id}.json"'},
+            )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except Exception as e:
+        logger.error(f"Export failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Export failed: {str(e)}",
+        )
+
+
+@router.patch("/threads/{thread_id}")
+async def rename_thread(
+    thread_id: str,
+    request: Request,
+    req: UpdateThreadRequest,
+    db_session: Session = Depends(get_db),
+):
+    """Rename a thread title if the user owns it."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+    success = await thread_manager.rename_thread(thread_id, req.title, user_id, db_session)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Thread not found or access denied",
+        )
+    return {"message": "Thread renamed successfully", "thread_id": thread_id}
+
 async def delete_thread(
     thread_id: str,
     request: Request,
@@ -287,9 +433,11 @@ async def delete_thread(
 
 
 @router.post("/threads/{thread_id}/files")
+@limiter.limit("10/minute")
 async def upload_thread_file(
     thread_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db_session: Session = Depends(get_db),
 ):
@@ -298,10 +446,8 @@ async def upload_thread_file(
     Steps:
     1. Verify user owns the thread.
     2. Upload raw bytes to S3.
-    3. Save `ThreadFile` record to DB.
-    4. Generate a presigned URL and index the file into the thread's RAG
-       collection via `chat_agent.index_file()`.
-    5. Mark the record as `is_indexed` on success.
+    3. Save `ThreadFile` record to DB with pending status.
+    4. Dispatch background task to index the file into RAG.
     """
     token = gettoken(request)
     current_user = get_user_from_token(token, db_session)
@@ -314,14 +460,16 @@ async def upload_thread_file(
             detail="Thread not found or access denied",
         )
 
-    if file.content_type not in ALLOWED_FILE_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File type '{file.content_type}' not allowed. Accepted: PDF, Excel, Text, CSV, Images.",
-        )
+    from middleware.validators import validate_file_size, validate_file_name_length, validate_content_type
+
+    validate_file_name_length(file.filename)
+    
+    file_bytes = await file.read()
+    validate_file_size(file_bytes, 50 * 1024 * 1024, file.filename)
+    validate_content_type(file_bytes, file.content_type, ALLOWED_FILE_TYPES)
 
     # Resolve user's API key (needed for RAG indexing)
-    api_key = _get_api_key_or_raise(current_user.id, db_session)
+    api_key = _get_api_key_or_raise(current_user.id, "openai", db_session)
 
     file_id = str(uuid.uuid4())
     s3_path = os.path.join("chat_files", thread_id, file_id)
@@ -333,7 +481,6 @@ async def upload_thread_file(
             "thread_id": thread_id,
             "user_id": user_id,
         }
-        file_bytes = await file.read()
 
         import io
         s3_client.upload_fileobj(
@@ -352,6 +499,7 @@ async def upload_thread_file(
             file_type=file.content_type,
             s3_path=s3_path,
             is_indexed=False,
+            indexing_status="pending",
             collection_name=thread_id,
         )
         db_session.add(record)
@@ -365,41 +513,72 @@ async def upload_thread_file(
             ExpiresIn=3600 * 24,  # 24 h – enough for async indexing
         )
 
-        # ── 4. Index into RAG ────────────────────────────────────────────────
-        rag_result = await chat_agent.index_file(
-            file_url=presigned_url,
+        # ── 4. Dispatch Background Task ──────────────────────────────────────
+        async def background_index_file(file_id: str, presigned_url: str, file_name: str, thread_id: str, api_key: str):
+            from database import SessionLocal
+            bg_db = SessionLocal()
+            try:
+                bg_record = bg_db.query(ThreadFile).filter(ThreadFile.file_id == file_id).first()
+                if not bg_record:
+                    return
+
+                bg_record.indexing_status = "indexing"
+                bg_db.commit()
+
+                # Call agent to index file (this will also handle vision/audio internally)
+                rag_result = await chat_agent.index_file(
+                    file_url=presigned_url,
+                    file_name=file_name,
+                    thread_id=thread_id,
+                    api_key=api_key,
+                )
+
+                rag_indexed = rag_result.get("status") == "success"
+                indexed_chunks = rag_result.get("indexed_documents", 0)
+
+                if rag_indexed:
+                    bg_record.is_indexed = True
+                    bg_record.indexing_status = "completed"
+                    bg_record.indexed_chunks = indexed_chunks
+                    bg_db.commit()
+                    logger.info(
+                        f"RAG indexed '{file_name}' ({indexed_chunks} chunks) "
+                        f"for thread {thread_id}"
+                    )
+                else:
+                    error_msg = rag_result.get('error', 'unknown error')
+                    bg_record.indexing_status = "failed"
+                    bg_record.indexing_error = error_msg
+                    bg_db.commit()
+                    logger.warning(
+                        f"RAG indexing failed for '{file_name}': {error_msg}"
+                    )
+            except Exception as e:
+                logger.error(f"Error in background indexing for {file_name}: {e}")
+                bg_record.indexing_status = "failed"
+                bg_record.indexing_error = str(e)
+                bg_db.commit()
+            finally:
+                bg_db.close()
+
+        background_tasks.add_task(
+            background_index_file,
+            file_id=file_id,
+            presigned_url=presigned_url,
             file_name=file.filename,
             thread_id=thread_id,
-            api_key=api_key,
+            api_key=api_key
         )
 
-        rag_indexed = rag_result.get("status") == "success"
-        indexed_chunks = rag_result.get("indexed_documents", 0)
-
-        if rag_indexed:
-            record.is_indexed = True
-            db_session.commit()
-            logger.info(
-                f"RAG indexed '{file.filename}' ({indexed_chunks} chunks) "
-                f"for thread {thread_id}"
-            )
-        else:
-            logger.warning(
-                f"RAG indexing failed for '{file.filename}': "
-                f"{rag_result.get('error', 'unknown error')}"
-            )
-
-        logger.info(f"File '{file.filename}' uploaded to thread {thread_id} by user {user_id}")
+        logger.info(f"File '{file.filename}' uploaded to thread {thread_id} by user {user_id}. Indexing in background.")
 
         return {
             "file_id": file_id,
             "file_name": file.filename,
             "file_type": file.content_type,
             "thread_id": thread_id,
-            "rag_indexed": rag_indexed,
-            "indexed_chunks": indexed_chunks if rag_indexed else 0,
-            "message": "File uploaded successfully"
-            + (" and indexed for RAG" if rag_indexed else " (RAG indexing failed)"),
+            "indexing_status": "pending",
+            "message": "File uploaded successfully. Processing in background.",
         }
 
     except Exception as e:
@@ -442,10 +621,137 @@ async def list_thread_files(
             "file_name": f.file_name,
             "file_type": f.file_type,
             "is_indexed": f.is_indexed,
+            "indexing_status": f.indexing_status,
+            "indexing_error": f.indexing_error,
+            "indexed_chunks": f.indexed_chunks,
             "created_at": f.created_at.isoformat() if f.created_at else None,
         }
         for f in files
     ]
+
+
+@router.get("/threads/{thread_id}/files/{file_id}/download")
+async def download_thread_file(
+    thread_id: str,
+    file_id: str,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """Generate a presigned download URL for a specific file in a thread."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+
+    # Verify thread access
+    if not await thread_manager.verify_thread_access(thread_id, user_id, db_session):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Thread not found or access denied",
+        )
+
+    file_record = (
+        db_session.query(ThreadFile)
+        .filter(
+            ThreadFile.thread_id == thread_id,
+            ThreadFile.file_id == file_id,
+        )
+        .first()
+    )
+    if not file_record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="File not found",
+        )
+
+    try:
+        presigned_url = s3_client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": FS_BUCKET, "Key": file_record.s3_path},
+            ExpiresIn=3600,
+        )
+        return {
+            "download_url": presigned_url,
+            "file_name": file_record.file_name,
+            "file_type": file_record.file_type,
+        }
+    except Exception as e:
+        logger.error(f"Failed to generate download URL: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate download link",
+        )
+
+
+@router.delete("/threads/{thread_id}/files/{file_id}")
+async def delete_thread_file(
+    thread_id: str,
+    file_id: str,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """Delete a file from a thread, including its S3 object and RAG vectors."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+
+    if not await thread_manager.verify_thread_access(thread_id, user_id, db_session):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Thread not found or access denied",
+        )
+
+    file_record = (
+        db_session.query(ThreadFile)
+        .filter(
+            ThreadFile.thread_id == thread_id,
+            ThreadFile.file_id == file_id,
+        )
+        .first()
+    )
+    if not file_record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="File not found",
+        )
+
+    try:
+        # 1. Delete vectors from RAG if file was indexed
+        if file_record.is_indexed:
+            try:
+                api_key = _get_api_key_or_raise(current_user.id, "openai", db_session)
+                from .agent import _make_rag_plugin
+                rag_plugin = _make_rag_plugin(api_key)
+                await rag_plugin.arun({
+                    "action": "delete",
+                    "collection_name": thread_id,
+                    "unique_filename": file_record.file_name,
+                })
+                logger.info(f"RAG vectors deleted for file {file_record.file_name} in thread {thread_id}")
+            except Exception as e:
+                logger.warning(f"Failed to delete RAG vectors for {file_record.file_name}: {e}")
+
+        # 2. Delete from S3
+        try:
+            s3_client.delete_object(Bucket=FS_BUCKET, Key=file_record.s3_path)
+            logger.info(f"S3 object deleted: {file_record.s3_path}")
+        except Exception as e:
+            logger.warning(f"Failed to delete S3 object {file_record.s3_path}: {e}")
+
+        # 3. Delete DB record
+        db_session.delete(file_record)
+        db_session.commit()
+
+        return {"message": f"File '{file_record.file_name}' deleted successfully"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        db_session.rollback()
+        logger.error(f"Failed to delete file {file_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete file: {str(e)}",
+        )
 
 
 @router.get("/chat/health")

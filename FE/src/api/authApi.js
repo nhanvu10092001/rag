@@ -33,9 +33,14 @@ export const authApi = {
   getAccount: (id) => api.get(`/auth/accounts/${id}`),
   updateAccount: (id, data) => api.put(`/auth/accounts/${id}`, data),
   changePassword: (id, data) => api.put(`/auth/accounts/${id}/change_password`, data),
+  // Legacy settings (backward compat)
   getSettings: () => api.get("/auth/settings"),
   updateSettings: (data) => api.put("/auth/settings", data),
   deleteAccount: (id) => api.delete(`/auth/accounts/${id}`),
+  // Multi-provider API key management
+  getApiKeys: () => api.get("/auth/api-keys"),
+  setApiKey: (provider, apiKey) => api.put(`/auth/api-keys/${provider}`, { api_key: apiKey }),
+  removeApiKey: (provider) => api.delete(`/auth/api-keys/${provider}`),
 };
 
 export default api;

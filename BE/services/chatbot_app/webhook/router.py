@@ -30,8 +30,9 @@ async def webhook(data: dict):
     if not request_id or not result:
         raise HTTPException(status_code=400, detail="Invalid data received")
 
+    from datetime import timezone
     # Add a timestamp to the result
-    timestamp = datetime.utcnow().isoformat()
+    timestamp = datetime.now(timezone.utc).isoformat()
 
     # Combine the result with the timestamp
     result_with_timestamp = {"result": result, "timestamp": timestamp}

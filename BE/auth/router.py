@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -9,20 +9,26 @@ from auth.schemas import (
     AccountChangePassword,
     LoginRequest,
     UserSettingsUpdate,
+    ApiKeySetRequest,
+    SUPPORTED_PROVIDERS,
 )
-from auth.utils import gettoken
+from auth.utils import gettoken, get_user_from_token
+
+from middleware.rate_limit import limiter
 
 router = APIRouter(prefix="/auth", tags=["AUTH"])
 
 
 @router.post("/register")
-async def register(request: AccountCreate, db: Session = Depends(get_db)):
+@limiter.limit("3/minute")
+async def register(request_obj: Request, request: AccountCreate, db: Session = Depends(get_db)):
     return await service.register(request.model_dump(), db)
 
 
 @router.post("/login")
-async def login(request: LoginRequest, db: Session = Depends(get_db)):
-    return await service.login(request.model_dump(), db)
+@limiter.limit("5/minute")
+async def login(request: Request, request_body: LoginRequest, db: Session = Depends(get_db)):
+    return await service.login(request_body.model_dump(), db)
 
 
 @router.get("/me")
@@ -61,7 +67,7 @@ async def delete_account(request: Request, account_id: str, db: Session = Depend
     return await service.delete_account(token, account_id, db)
 
 
-# ==================== User Settings ====================
+# ==================== User Settings (Legacy — backward compat) ===========
 @router.get("/settings")
 async def get_settings(request: Request, db: Session = Depends(get_db)):
     """Get current user's settings (masked API key)."""
@@ -74,3 +80,54 @@ async def update_settings(request: Request, settings: UserSettingsUpdate, db: Se
     """Update current user's settings (OpenAI API key)."""
     token = gettoken(request)
     return await service.update_user_settings(token, settings.model_dump(exclude_unset=True), db)
+
+
+# ==================== Multi-Provider API Key Management ===================
+@router.get("/api-keys")
+async def list_api_keys(request: Request, db: Session = Depends(get_db)):
+    """List all provider API keys for the current user (masked)."""
+    token = gettoken(request)
+    user = get_user_from_token(token, db)
+    keys = service.list_user_api_keys(user.id, db)
+    return {"keys": keys}
+
+
+@router.put("/api-keys/{provider}")
+async def set_api_key(
+    provider: str,
+    body: ApiKeySetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Set or update an API key for a specific provider."""
+    if provider not in SUPPORTED_PROVIDERS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider '{provider}'. Supported: {', '.join(SUPPORTED_PROVIDERS)}",
+        )
+    token = gettoken(request)
+    user = get_user_from_token(token, db)
+    return service.set_user_api_key(user.id, provider, body.api_key, db)
+
+
+@router.delete("/api-keys/{provider}")
+async def remove_api_key(
+    provider: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Remove the API key for a specific provider."""
+    if provider not in SUPPORTED_PROVIDERS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider '{provider}'.",
+        )
+    token = gettoken(request)
+    user = get_user_from_token(token, db)
+    removed = service.remove_user_api_key(user.id, provider, db)
+    if not removed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No API key found for provider '{provider}'.",
+        )
+    return {"message": f"API key for {provider} removed successfully"}

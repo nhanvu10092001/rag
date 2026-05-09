@@ -15,6 +15,8 @@ from const import (
     DL_OCR_CONSUMER_QUEUE,
 )
 
+re_inv_producer = mq_factory.create_producer(queue_name=RE_INV_OCR_CONSUMER_QUEUE)
+dl_producer = mq_factory.create_producer(queue_name=DL_OCR_CONSUMER_QUEUE)
 
 @router.post("/receipt_invoice_ocr/")
 async def send_image_for_receipt_invoice_processing(re_inv_ocr_inp: REINVOCRInput):
@@ -72,8 +74,7 @@ async def send_image_for_receipt_invoice_processing(re_inv_ocr_inp: REINVOCRInpu
         }
 
     # Send message to Kafka
-    producer = mq_factory.create_producer(queue_name=RE_INV_OCR_CONSUMER_QUEUE)
-    producer.send(value=message_value)
+    re_inv_producer.send(value=message_value)
     logger.info("Message sent to Kafka: %s", message_value)
     return JSONResponse(
         content={
@@ -153,8 +154,7 @@ async def send_image_for_dl_processing(dl_ocr_inp: DLOCRInput):
         s3_path = image_metadata["s3_path"]
 
         # Send message to Kafka with image_id and s3_path
-        producer = mq_factory.create_producer(queue_name=DL_OCR_CONSUMER_QUEUE)
-        producer.send(value={"image_id": dl_ocr_inp.image_id, "s3_path": s3_path})
+        dl_producer.send(value={"image_id": dl_ocr_inp.image_id, "s3_path": s3_path})
 
         return JSONResponse(
             content={
@@ -171,8 +171,7 @@ async def send_image_for_dl_processing(dl_ocr_inp: DLOCRInput):
         new_image_id = str(uuid4())
 
         # Send message to Kafka with image_url and new image_id
-        producer = mq_factory.create_producer(queue_name=DL_OCR_CONSUMER_QUEUE)
-        producer.send(
+        dl_producer.send(
             value={"image_url": dl_ocr_inp.image_url, "image_id": new_image_id}
         )
 

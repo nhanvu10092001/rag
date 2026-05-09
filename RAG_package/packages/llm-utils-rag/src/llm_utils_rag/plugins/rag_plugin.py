@@ -470,7 +470,6 @@ class RAGPlugin(TaskPlugin):
 
         if use_semantic_rag:
             # Use semantic RAG chain with category awareness
-            print("DEBUG: Using semantic RAG chain with category awareness")
             semantic_chain = create_semantic_rag_chain(
                 retriever=retriever,
                 llm=llm,
@@ -486,36 +485,8 @@ class RAGPlugin(TaskPlugin):
 
         else:
             # Use standard LangChain LCEL chain pattern
-            print("DEBUG: Using standard RAG chain")
 
             def format_docs(docs):
-                print(f"DEBUG: Retrieved {len(docs)} documents:")
-                for i, doc in enumerate(docs):
-                    metadata_filename = (
-                        doc.metadata.get("filename", "NO_FILENAME")
-                        if hasattr(doc, "metadata")
-                        else "NO_METADATA"
-                    )
-                    # Show category information if available
-                    category = (
-                        doc.metadata.get("category", "no_category")
-                        if hasattr(doc, "metadata")
-                        else "no_metadata"
-                    )
-                    chunk_method = (
-                        doc.metadata.get("chunk_method", "unknown")
-                        if hasattr(doc, "metadata")
-                        else "unknown"
-                    )
-
-                    content_preview = (
-                        doc.page_content[:100] + "..."
-                        if len(doc.page_content) > 100
-                        else doc.page_content
-                    )
-                    print(
-                        f"  Doc {i}: filename='{metadata_filename}', category='{category}', method='{chunk_method}', content='{content_preview}'"
-                    )
                 return "\n\n".join(doc.page_content for doc in docs)
 
             rag_chain = RunnablePassthrough() | {  # add this to convert dict to Runable which can be used in pipe of LangChain

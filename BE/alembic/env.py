@@ -9,10 +9,12 @@ from const import DATABASE_URL
 from database import Base
 
 # Import all models để Alembic detect được
-from auth.models import Account, UserSettings  # noqa: F401
+from auth.models import Account  # noqa: F401
 from services.image_app.img_upload.models import UploadedFile  # noqa: F401
 from services.chatbot_app.chat.models import ChatThread, ChatMessage, ThreadFile  # noqa: F401
 from services.chatbot_app.file_upload.models import ChatUploadedFile  # noqa: F401
+from models.ai_model import AIModel  # noqa: F401
+from models.user_api_key import UserApiKey  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

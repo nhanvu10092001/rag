@@ -40,6 +40,8 @@ class ThreadFile(Base):
     s3_path = Column(String, nullable=False)
     # RAG indexing status
     is_indexed = Column(Boolean, default=False)
+    indexing_status = Column(String, default="pending")  # pending, indexing, completed, failed
+    indexing_error = Column(Text, nullable=True)
+    indexed_chunks = Column(Integer, default=0)
     collection_name = Column(String, nullable=True)  # = thread_id for per-thread RAG
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-
