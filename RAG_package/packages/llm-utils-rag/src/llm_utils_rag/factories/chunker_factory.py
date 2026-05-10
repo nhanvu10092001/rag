@@ -98,3 +98,113 @@ class ChunkerFactory:
 
         except ImportError:
             pass
+
+        # ── Phase 4: Contextual Chunker (Late Chunking) ────────────────
+
+        try:
+            from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+            def create_contextual_chunker(
+                embeddings: Embeddings = None,
+                llm: Optional[BaseLLM] = None,
+                config: Optional[Dict[str, Any]] = None,
+                **kwargs,
+            ):
+                """Chunker that prepends a document-level summary to each chunk.
+
+                This improves retrieval by giving each chunk awareness of its
+                broader document context — a technique known as "late chunking"
+                or "contextual chunking".
+
+                Config options (under chunking.contextual):
+                    chunk_size: int (default 1000)
+                    chunk_overlap: int (default 200)
+                    context_prompt: str (custom prompt for summary generation)
+                """
+                from ..utils.contextual_chunker import ContextualChunkerWrapper
+
+                config = config or {}
+                return ContextualChunkerWrapper(
+                    llm=llm,
+                    chunk_size=config.get("chunk_size", 1000),
+                    chunk_overlap=config.get("chunk_overlap", 200),
+                    context_prompt=config.get("context_prompt", None),
+                )
+
+            cls.register_provider("contextual", create_contextual_chunker)
+
+        except ImportError:
+            pass
+
+        # ── Phase 4: Markdown Header-Aware Chunker ─────────────────────
+
+        try:
+            from langchain_text_splitters import (
+                MarkdownHeaderTextSplitter,
+                RecursiveCharacterTextSplitter,
+            )
+
+            def create_markdown_chunker(
+                embeddings: Embeddings = None,
+                llm: Optional[BaseLLM] = None,
+                config: Optional[Dict[str, Any]] = None,
+                **kwargs,
+            ):
+                """Structure-aware chunker for Markdown documents.
+
+                Splits by headers first, then applies recursive splitting
+                on large sections. Preserves header hierarchy in metadata.
+
+                Config options (under chunking.markdown):
+                    chunk_size: int (default 1000)
+                    chunk_overlap: int (default 200)
+                    strip_headers: bool (default False)
+                """
+                from ..utils.markdown_chunker import MarkdownChunkerWrapper
+
+                config = config or {}
+                return MarkdownChunkerWrapper(
+                    chunk_size=config.get("chunk_size", 1000),
+                    chunk_overlap=config.get("chunk_overlap", 200),
+                    strip_headers=config.get("strip_headers", False),
+                )
+
+            cls.register_provider("markdown", create_markdown_chunker)
+
+        except ImportError:
+            pass
+
+        # ── Phase 4: Code Language-Aware Chunker ───────────────────────
+
+        try:
+            from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
+
+            def create_code_chunker(
+                embeddings: Embeddings = None,
+                llm: Optional[BaseLLM] = None,
+                config: Optional[Dict[str, Any]] = None,
+                **kwargs,
+            ):
+                """Structure-aware chunker for source code files.
+
+                Uses language-specific separators (functions, classes, etc.)
+                for more meaningful code chunks.
+
+                Config options (under chunking.code):
+                    language: str (default "python") — programming language
+                    chunk_size: int (default 1500)
+                    chunk_overlap: int (default 200)
+                """
+                from ..utils.code_chunker import CodeChunkerWrapper
+
+                config = config or {}
+                return CodeChunkerWrapper(
+                    language=config.get("language", "python"),
+                    chunk_size=config.get("chunk_size", 1500),
+                    chunk_overlap=config.get("chunk_overlap", 200),
+                )
+
+            cls.register_provider("code", create_code_chunker)
+
+        except ImportError:
+            pass

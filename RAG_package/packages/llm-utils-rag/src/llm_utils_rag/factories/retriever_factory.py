@@ -357,3 +357,128 @@ class RetrieverFactory:
 
         except ImportError:
             pass
+
+        # ── Phase 3: Hybrid Search (Dense + Sparse BM25 with RRF) ──────
+
+        try:
+            from langchain.retrievers import EnsembleRetriever
+            from langchain_community.retrievers import BM25Retriever
+
+            def create_hybrid_retriever(
+                llm: Optional[BaseLanguageModel] = None,
+                vectorstore: Optional[VectorStore] = None,
+                cfg: Optional[Dict[str, Any]] = {},
+                **kwargs,
+            ):
+                """Hybrid retriever combining dense vector search with BM25 sparse retrieval.
+
+                Config options (under retriever.hybrid_search):
+                    dense_weight: float (default 0.6)
+                    sparse_weight: float (default 0.4)
+                    bm25_k: int (default 10) — number of BM25 results
+                """
+                dense_weight = cfg.get("dense_weight", 0.6)
+                sparse_weight = cfg.get("sparse_weight", 0.4)
+                bm25_k = cfg.get("bm25_k", 10)
+
+                # Dense retriever from vectorstore
+                dense = vectorstore.as_retriever(**kwargs)
+
+                # Sparse BM25 retriever — requires preloaded docs
+                # Fetch docs from vectorstore for BM25 index
+                try:
+                    sample_docs = vectorstore.similarity_search("", k=bm25_k * 5)
+                    sparse = BM25Retriever.from_documents(sample_docs, k=bm25_k)
+                except Exception:
+                    # If BM25 index fails, fall back to dense-only
+                    return dense
+
+                return EnsembleRetriever(
+                    retrievers=[dense, sparse],
+                    weights=[dense_weight, sparse_weight],
+                )
+
+            cls.register_provider("hybrid_search", create_hybrid_retriever)
+
+        except ImportError:
+            pass
+
+        # ── Phase 3: Cross-Encoder Reranking ───────────────────────────
+
+        try:
+            from langchain.retrievers import ContextualCompressionRetriever
+
+            def create_cross_encoder_reranker(
+                llm: Optional[BaseLanguageModel] = None,
+                vectorstore: Optional[VectorStore] = None,
+                cfg: Optional[Dict[str, Any]] = {},
+                **kwargs,
+            ):
+                """Cross-encoder reranker for high-precision retrieval.
+
+                Config options (under retriever.cross_encoder_reranker):
+                    model: str (default "BAAI/bge-reranker-v2-m3")
+                    top_n: int (default 5)
+                """
+                model_name = cfg.get("model", "BAAI/bge-reranker-v2-m3")
+                top_n = cfg.get("top_n", 5)
+
+                try:
+                    from langchain.retrievers.document_compressors import (
+                        CrossEncoderReranker,
+                    )
+                    from langchain_community.cross_encoders import (
+                        HuggingFaceCrossEncoder,
+                    )
+
+                    model = HuggingFaceCrossEncoder(model_name=model_name)
+                    compressor = CrossEncoderReranker(model=model, top_n=top_n)
+                except ImportError:
+                    # Fall back to Ollama reranker if HuggingFace not available
+                    compressor = OllamaListwiseRerankCompressor(llm=llm, top_n=top_n)
+
+                base = vectorstore.as_retriever(**kwargs)
+                return ContextualCompressionRetriever(
+                    base_compressor=compressor,
+                    base_retriever=base,
+                )
+
+            cls.register_provider("cross_encoder_reranker", create_cross_encoder_reranker)
+
+        except ImportError:
+            pass
+
+        # ── Phase 3: HyDE (Hypothetical Document Embeddings) ───────────
+
+        try:
+            from langchain.chains import HypotheticalDocumentEmbedder
+
+            def create_hyde_retriever(
+                llm: Optional[BaseLanguageModel] = None,
+                vectorstore: Optional[VectorStore] = None,
+                cfg: Optional[Dict[str, Any]] = {},
+                **kwargs,
+            ):
+                """HyDE retriever — generates a hypothetical answer, embeds it,
+                then uses that embedding for similarity search.
+
+                Config options (under retriever.hyde_retriever):
+                    prompt_key: str (default "web_search")
+                """
+                prompt_key = cfg.get("prompt_key", "web_search")
+                base_embeddings = vectorstore.embeddings
+
+                hyde_embeddings = HypotheticalDocumentEmbedder.from_llm(
+                    llm=llm,
+                    base_embeddings=base_embeddings,
+                    prompt_key=prompt_key,
+                )
+                return vectorstore.as_retriever(
+                    embedding_function=hyde_embeddings, **kwargs
+                )
+
+            cls.register_provider("hyde_retriever", create_hyde_retriever)
+
+        except ImportError:
+            pass
+
