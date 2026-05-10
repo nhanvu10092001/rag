@@ -109,3 +109,6 @@ psycopg[binary]
 -e ../RAG_package
 slowapi==0.1.9
 filetype==1.2.0
+duckduckgo-search>=7.0.0
+numexpr>=2.10.0
+prometheus-fastapi-instrumentator

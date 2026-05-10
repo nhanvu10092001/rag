@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text
+from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text, ForeignKey
 from sqlalchemy.sql import func
 
 from database import Base
@@ -11,7 +11,10 @@ class ChatThread(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     thread_id = Column(String(64), unique=True, nullable=False, index=True)
     user_id = Column(String(64), nullable=False, index=True)
+    team_id = Column(Integer, ForeignKey("teams.id", ondelete="CASCADE"), nullable=True, index=True)
     title = Column(String(255), nullable=True)
+    system_prompt = Column(Text, nullable=True)  # Custom AI behavior per thread
+    conversation_summary = Column(Text, nullable=True)  # AI-3: compressed summary of older messages
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -34,6 +37,7 @@ class ThreadFile(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     thread_id = Column(String(64), nullable=False, index=True)
     user_id = Column(String(64), nullable=False, index=True)
+    team_id = Column(Integer, ForeignKey("teams.id", ondelete="CASCADE"), nullable=True, index=True)
     file_id = Column(String, unique=True, nullable=False, index=True)
     file_name = Column(String, nullable=True)
     file_type = Column(String, nullable=False)

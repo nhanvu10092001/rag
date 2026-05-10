@@ -205,8 +205,8 @@ User → FE (React) → BE (FastAPI)
 - [x] **CHAT-6:** Typing indicator và message timestamps trong UI
 - [x] **RAG-1:** File preview/download trong thread
 - [x] **RAG-2:** Xóa file khỏi thread (+ delete vectors)
-- [ ] **RAG-3:** Hiển thị indexing progress/status real-time
-- [ ] **RAG-4:** Support thêm file types: images (OCR → text), audio (whisper)
+- [x] **RAG-3:** Hiển thị indexing progress/status real-time
+- [x] **RAG-4:** Support thêm file types: images (OCR → text), audio (whisper)
 - [x] **RAG-5:** Batch file upload (multiple files cùng lúc)
 - [x] **FE-1:** Dark mode toggle
 - [x] **FE-2:** Responsive mobile layout
@@ -216,36 +216,36 @@ User → FE (React) → BE (FastAPI)
 ### Phase 3: 🧠 Advanced AI Features
 > **Mục tiêu:** Nâng cao khả năng AI
 
-- [ ] **AI-1:** MCP Tools integration vào Chat Agent (file I/O, web search)
-- [ ] **AI-2:** Multi-agent workflow (planner → executor → reviewer)
-- [ ] **AI-3:** Conversation memory summarization (tóm tắt hội thoại dài)
-- [ ] **AI-4:** RAG evaluation pipeline (precision, recall, faithfulness)
-- [ ] **AI-5:** Custom system prompts per thread
-- [ ] **AI-6:** Function calling với custom tools
-- [ ] **AI-7:** Vision support (analyze uploaded images)
-- [ ] **AI-8:** Streaming with tool use visibility (show "Searching documents..." steps)
+- [x] **AI-1:** MCP Tools integration vào Chat Agent (file I/O, web search) ✅ `@antigravity`
+- [x] **AI-2:** Multi-agent workflow (planner → executor → reviewer) ✅ `@antigravity`
+- [x] **AI-3:** Conversation memory summarization (tóm tắt hội thoại dài) ✅ `@antigravity`
+- [x] **AI-4:** RAG evaluation pipeline (precision, recall, faithfulness) ✅ `@antigravity`
+- [x] **AI-5:** Custom system prompts per thread ✅ `@antigravity`
+- [x] **AI-6:** Function calling với custom tools ✅ `@antigravity`
+- [x] **AI-7:** Vision support (analyze uploaded images) ✅ `@antigravity`
+- [x] **AI-8:** Streaming with tool use visibility (show "Searching documents..." steps) ✅ `@antigravity`
 
 ### Phase 4: 👥 Multi-tenancy & Admin
 > **Mục tiêu:** Platform cho nhiều users/teams
 
-- [ ] **ADMIN-1:** Admin dashboard (user management, usage stats)
-- [ ] **ADMIN-2:** Usage tracking & billing (token count, API calls)
-- [ ] **ADMIN-3:** Role-based access control (RBAC)
-- [ ] **ADMIN-4:** Shared knowledge bases across users/teams
-- [ ] **ADMIN-5:** API key usage analytics
-- [ ] **ADMIN-6:** Audit logs
+- [x] **ADMIN-1:** Admin dashboard (user management, usage stats) ✅ `@antigravity`
+- [x] **ADMIN-2:** Usage tracking & billing (token count, API calls) ✅ `@antigravity`
+- [x] **ADMIN-3:** Role-based access control (RBAC) ✅ `@antigravity`
+- [x] **ADMIN-4:** Shared knowledge bases across users/teams ✅ `@antigravity`
+- [x] **ADMIN-5:** API key usage analytics ✅ `@antigravity`
+- [x] **ADMIN-6:** Audit logs ✅ `@antigravity`
 
 ### Phase 5: 🏗️ Infrastructure & DevOps
 > **Mục tiêu:** Production-ready deployment
 
-- [ ] **INFRA-1:** Docker Compose cho full stack (BE + FE + PG + Redis + MinIO + Kafka)
-- [ ] **INFRA-2:** CI/CD pipeline (GitHub Actions)
-- [ ] **INFRA-3:** Health check endpoints cho tất cả services
-- [ ] **INFRA-4:** Centralized logging (ELK/Loki)
-- [ ] **INFRA-5:** Monitoring & alerting (Prometheus + Grafana)
-- [ ] **INFRA-6:** Auto-scaling configuration
-- [ ] **INFRA-7:** Database backup strategy
-- [ ] **INFRA-8:** API documentation (Swagger/ReDoc customization)
+- [x] **INFRA-1:** Docker Compose cho full stack (BE + FE + PG + Redis + MinIO + Kafka) ✅ `@antigravity`
+- [x] **INFRA-2:** CI/CD pipeline (GitHub Actions) ✅ `@antigravity`
+- [x] **INFRA-3:** Health check endpoints cho tất cả services ✅ `@antigravity`
+- [x] **INFRA-4:** Centralized logging (ELK/Loki) ✅ `@antigravity`
+- [x] **INFRA-5:** Monitoring & alerting (Prometheus + Grafana) ✅ `@antigravity`
+- [x] **INFRA-6:** Auto-scaling configuration ✅ `@antigravity`
+- [x] **INFRA-7:** Database backup strategy ✅ `@antigravity`
+- [x] **INFRA-8:** API documentation (Swagger/ReDoc customization) ✅ `@antigravity`
 
 ---
 

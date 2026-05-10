@@ -12,8 +12,8 @@ from logs import logger
 
 class ChatThreadManager:
     @staticmethod
-    async def create_thread(user_id: str, db: Session, title: Optional[str] = None) -> str:
-        """Create a new chat thread for a user"""
+    async def create_thread(user_id: str, db: Session, title: Optional[str] = None, system_prompt: Optional[str] = None, team_id: Optional[int] = None) -> str:
+        """Create a new chat thread for a user or team"""
         thread_id = str(uuid.uuid4())
         thread_title = title or f"Chat {datetime.now().strftime('%Y-%m-%d %H:%M')}"
 
@@ -23,6 +23,8 @@ class ChatThreadManager:
             thread_id=thread_id,
             user_id=user_id,
             title=thread_title,
+            system_prompt=system_prompt,
+            team_id=team_id,
             is_active=True,
         )
 
@@ -45,24 +47,30 @@ class ChatThreadManager:
         SELECT
             ct.thread_id,
             ct.title,
+            ct.system_prompt,
+            ct.conversation_summary,
             ct.created_at,
             ct.updated_at,
             COUNT(cm.id) as message_count
         FROM chat_threads ct
         LEFT JOIN chat_messages cm ON ct.thread_id = cm.thread_id
-        WHERE ct.user_id = :user_id AND ct.is_active = true
-        GROUP BY ct.thread_id, ct.title, ct.created_at, ct.updated_at
+        LEFT JOIN team_members tm ON ct.team_id = tm.team_id AND tm.user_id = :user_id_int
+        WHERE (ct.user_id = :user_id OR tm.user_id IS NOT NULL) AND ct.is_active = true
+        GROUP BY ct.thread_id, ct.title, ct.system_prompt, ct.conversation_summary, ct.created_at, ct.updated_at
         ORDER BY ct.updated_at DESC
         """)
 
         try:
-            rows = db.execute(query, {"user_id": user_id}).fetchall()
+            user_id_int = int(user_id)
+            rows = db.execute(query, {"user_id": user_id, "user_id_int": user_id_int}).fetchall()
             logger.info(f"Found {len(rows)} active threads for user {user_id}")
 
             return [
                 ThreadResponse(
                     thread_id=row.thread_id,
                     title=row.title,
+                    system_prompt=row.system_prompt,
+                    conversation_summary=row.conversation_summary,
                     created_at=row.created_at,
                     message_count=row.message_count,
                 )
@@ -160,12 +168,21 @@ class ChatThreadManager:
             db.query(ChatThread)
             .filter(
                 ChatThread.thread_id == thread_id,
-                ChatThread.user_id == user_id,
                 ChatThread.is_active == True,
             )
             .first()
         )
-        return thread is not None
+        if not thread:
+            return False
+            
+        if thread.user_id == user_id:
+            return True
+            
+        if thread.team_id:
+            from services.team_service import check_user_access
+            return check_user_access(thread.team_id, int(user_id), db)
+            
+        return False
 
     @staticmethod
     async def rename_thread(thread_id: str, new_title: str, user_id: str, db: Session) -> bool:
@@ -193,6 +210,73 @@ class ChatThreadManager:
             db.rollback()
             logger.error(f"Failed to rename thread {thread_id}: {str(e)}")
             raise
+
+    @staticmethod
+    async def update_thread(
+        thread_id: str, user_id: str, db: Session,
+        title: Optional[str] = None, system_prompt: Optional[str] = ...,
+    ) -> bool:
+        """Update thread properties (title, system_prompt).
+
+        For `system_prompt`, use `None` to clear it, `...` (Ellipsis / not passed)
+        to leave it unchanged, or a string to set it.
+        Returns True on success, False if access denied.
+        """
+        if not await ChatThreadManager.verify_thread_access(thread_id, user_id, db):
+            return False
+        try:
+            thread = (
+                db.query(ChatThread)
+                .filter(ChatThread.thread_id == thread_id)
+                .first()
+            )
+            if not thread:
+                return False
+            if title is not None:
+                thread.title = title
+            if system_prompt is not ...:
+                thread.system_prompt = system_prompt
+            thread.updated_at = datetime.now()
+            db.commit()
+            logger.info(f"Thread {thread_id} updated by user {user_id}")
+            return True
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Failed to update thread {thread_id}: {str(e)}")
+            raise
+
+    @staticmethod
+    async def get_thread_system_prompt(thread_id: str, db: Session) -> Optional[str]:
+        """Return the custom system prompt for a thread, or None."""
+        thread = (
+            db.query(ChatThread.system_prompt)
+            .filter(ChatThread.thread_id == thread_id, ChatThread.is_active == True)
+            .first()
+        )
+        return thread.system_prompt if thread else None
+
+    @staticmethod
+    async def get_thread_summary(thread_id: str, db: Session) -> Optional[str]:
+        """Return the conversation summary for a thread, or None."""
+        thread = (
+            db.query(ChatThread.conversation_summary)
+            .filter(ChatThread.thread_id == thread_id, ChatThread.is_active == True)
+            .first()
+        )
+        return thread.conversation_summary if thread else None
+
+    @staticmethod
+    async def update_thread_summary(thread_id: str, summary: str, db: Session) -> None:
+        """Update the conversation summary for a thread."""
+        thread = (
+            db.query(ChatThread)
+            .filter(ChatThread.thread_id == thread_id)
+            .first()
+        )
+        if thread:
+            thread.conversation_summary = summary
+            db.commit()
+            logger.info(f"Updated conversation summary for thread {thread_id} ({len(summary)} chars)")
 
 
     @staticmethod

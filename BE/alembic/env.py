@@ -15,6 +15,8 @@ from services.chatbot_app.chat.models import ChatThread, ChatMessage, ThreadFile
 from services.chatbot_app.file_upload.models import ChatUploadedFile  # noqa: F401
 from models.ai_model import AIModel  # noqa: F401
 from models.user_api_key import UserApiKey  # noqa: F401
+from models.audit_log import AuditLog  # noqa: F401
+from models.usage_log import UsageLog  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

@@ -23,6 +23,14 @@ import SearchIcon from "@mui/icons-material/Search";
 import DownloadIcon from "@mui/icons-material/Download";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
+import TuneIcon from "@mui/icons-material/Tune";
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+import ImageIcon from "@mui/icons-material/Image";
+import PublicIcon from "@mui/icons-material/Public";
+import CalculateIcon from "@mui/icons-material/Calculate";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import FolderOpenIcon from "@mui/icons-material/FolderOpen";
+import SummarizeIcon from "@mui/icons-material/Summarize";
 import api from "../api/authApi";
 import { useThemeMode } from "../context/ThemeContext";
 import ReactMarkdown from "react-markdown";
@@ -59,6 +67,14 @@ export default function ChatbotApp() {
   const searchTimerRef = useRef(null);
   const [availableModels, setAvailableModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState("gpt-4o-mini");
+  const [newThreadPrompt, setNewThreadPrompt] = useState("");
+  const [promptDialogOpen, setPromptDialogOpen] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState("");
+  const [toolActivity, setToolActivity] = useState(null); // { tool, query } or null
+  const [chatImage, setChatImage] = useState(null); // AI-7: base64 data URL of image attached for vision
+  const chatImageInputRef = useRef(null);
+  const [useMultiAgent, setUseMultiAgent] = useState(false); // AI-2: Multi-agent toggle
+  const [agentPhase, setAgentPhase] = useState(null); // AI-2: Phase indicator
 
   useEffect(() => { loadThreads(); loadModels(); }, []);
 
@@ -139,9 +155,12 @@ export default function ChatbotApp() {
 
   const handleCreateThread = async () => {
     try {
-      const res = await api.post("/chatbot/threads", { title: newThreadTitle || undefined });
+      const payload = { title: newThreadTitle || undefined };
+      if (newThreadPrompt.trim()) payload.system_prompt = newThreadPrompt.trim();
+      const res = await api.post("/chatbot/threads", payload);
       setNewThreadDialog(false);
       setNewThreadTitle("");
+      setNewThreadPrompt("");
       await loadThreads();
       setActiveThreadId(res.data.thread_id);
     } catch (err) {
@@ -225,6 +244,34 @@ export default function ChatbotApp() {
     setEditingTitle("");
   };
 
+  // ─── System prompt handlers ───
+  const openPromptDialog = () => {
+    const prompt = activeThread?.system_prompt || "";
+    setEditingPrompt(prompt);
+    setPromptDialogOpen(true);
+  };
+
+  const handleSavePrompt = async () => {
+    if (!activeThreadId) return;
+    try {
+      await api.patch(`/chatbot/threads/${activeThreadId}`, {
+        system_prompt: editingPrompt.trim() || null,
+      });
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.thread_id === activeThreadId
+            ? { ...t, system_prompt: editingPrompt.trim() || null }
+            : t
+        )
+      );
+      setPromptDialogOpen(false);
+      showToast(editingPrompt.trim() ? "System prompt updated" : "System prompt cleared", "success");
+    } catch (err) {
+      console.error("Failed to update system prompt:", err);
+      showToast("Failed to update system prompt", "error");
+    }
+  };
+
   const handleExport = async (format) => {
     if (!activeThreadId) return;
     try {
@@ -292,8 +339,11 @@ export default function ChatbotApp() {
           message: userMsg,
           thread_id: activeThreadId || undefined,
           model: selectedModel || undefined,
+          image_data: chatImage || undefined,
+          use_multi_agent: useMultiAgent,
         }),
       });
+      setChatImage(null); // Clear image after sending
 
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
@@ -318,10 +368,32 @@ export default function ChatbotApp() {
               if (data.type === "content") {
                 accumulated += data.content;
                 setStreamingContent(accumulated);
+              } else if (data.type === "tool_start") {
+                // AI-8: Show tool activity indicator with category
+                setToolActivity({
+                  tool: data.metadata?.tool || "rag_query",
+                  toolCategory: data.metadata?.tool_category || "search",
+                  query: data.metadata?.query || "",
+                  label: data.content || "Working...",
+                });
+              } else if (data.type === "tool_end") {
+                // AI-8: Clear tool activity indicator
+                setToolActivity(null);
               } else if (data.type === "sources") {
                 // Collect RAG source citations
                 pendingSources = data.metadata?.sources || [];
+              } else if (data.type === "agent_phase_start") {
+                // AI-2: Phase indicator
+                setAgentPhase({
+                  label: data.content || "Processing...",
+                  phase: data.metadata?.phase || "unknown",
+                });
+              } else if (data.type === "agent_phase_end") {
+                // AI-2: End phase indicator
+                setAgentPhase(null);
               } else if (data.type === "end") {
+                setToolActivity(null);
+                setAgentPhase(null);
                 if (accumulated) {
                   setMessages((prev) => [...prev, {
                     role: "assistant",
@@ -604,12 +676,19 @@ export default function ChatbotApp() {
                           {t.title || "Untitled"}
                         </Typography>
                       )}
-                      <Typography
-                        variant="caption" noWrap
-                        sx={{ fontSize: 11, color: isActive ? "rgba(255,255,255,.7)" : "text.secondary" }}
-                      >
-                        {t.message_count || 0} messages
-                      </Typography>
+                      <Box display="flex" alignItems="center" gap={0.5}>
+                        <Typography
+                          variant="caption" noWrap
+                          sx={{ fontSize: 11, color: isActive ? "rgba(255,255,255,.7)" : "text.secondary" }}
+                        >
+                          {t.message_count || 0} messages
+                        </Typography>
+                        {t.conversation_summary && (
+                          <Tooltip title="Conversation summarized">
+                            <SummarizeIcon sx={{ fontSize: 12, color: isActive ? "rgba(255,255,255,.5)" : "text.disabled" }} />
+                          </Tooltip>
+                        )}
+                      </Box>
                     </Box>
                     <Box sx={{ display: "flex", opacity: editingThreadId === t.thread_id ? 1 : 0, transition: "opacity 0.2s", ".MuiBox-root:hover > &": { opacity: 0.9 } }}>
                       {editingThreadId === t.thread_id ? (
@@ -674,6 +753,19 @@ export default function ChatbotApp() {
           <Typography variant="subtitle1" color="#fff" fontWeight={600} noWrap sx={{ flex: 1 }}>
             {activeThread ? (activeThread.title || "Untitled") : " Chat"}
           </Typography>
+
+          {/* System prompt indicator + edit button */}
+          {activeThreadId && (
+            <Tooltip title={activeThread?.system_prompt ? "Edit system prompt" : "Set custom system prompt"}>
+              <IconButton size="small" onClick={openPromptDialog}
+                sx={{
+                  color: activeThread?.system_prompt ? "#A78BFA" : "rgba(255,255,255,.4)",
+                  "&:hover": { bgcolor: "rgba(255,255,255,.15)", color: activeThread?.system_prompt ? "#C4B5FD" : "rgba(255,255,255,.7)" },
+                }}>
+                <TuneIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+          )}
 
           {/* Files chips inline */}
           {activeThreadId && threadFiles.length > 0 && (
@@ -889,7 +981,7 @@ export default function ChatbotApp() {
               </Box>
             )}
 
-            {loading && !streamingContent && (
+            {loading && !streamingContent && !toolActivity && !agentPhase && (
               <Box display="flex" justifyContent="flex-start" mb={1}>
                 <Paper className="animate-fade-in-up" elevation={0} sx={{ 
                   px: 2.5, py: 1.5, borderRadius: 4, borderBottomLeftRadius: 4,
@@ -903,6 +995,104 @@ export default function ChatbotApp() {
                 </Paper>
               </Box>
             )}
+
+            {/* AI-2: Agent phase indicator */}
+            {agentPhase && (
+              <Box display="flex" justifyContent="flex-start" mb={1}>
+                <Paper
+                  className="animate-fade-in-up"
+                  elevation={0}
+                  sx={{
+                    px: 2.5, py: 1.5, borderRadius: 4, borderBottomLeftRadius: 4,
+                    background: isDark 
+                      ? "linear-gradient(135deg, rgba(236,72,153,0.12), rgba(236,72,153,0.05))" 
+                      : "linear-gradient(135deg, rgba(236,72,153,0.08), rgba(236,72,153,0.02))",
+                    border: `1px solid ${isDark ? "rgba(236,72,153,0.25)" : "rgba(236,72,153,0.15)"}`,
+                    boxShadow: "0 4px 20px rgba(236,72,153,0.1)",
+                    display: "flex", alignItems: "center", gap: 1.5,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "flex", alignItems: "center", gap: 0.5,
+                      "@keyframes pulse": {
+                        "0%, 100%": { opacity: 1 },
+                        "50%": { opacity: 0.4 },
+                      },
+                      animation: "pulse 1.5s ease-in-out infinite",
+                      color: "#EC4899",
+                    }}
+                  >
+                    <AutoFixHighIcon sx={{ fontSize: 16 }} />
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: "#EC4899", display: "block", fontSize: 12 }}>
+                      {agentPhase.label}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 11, fontStyle: "italic" }}>
+                      Multi-agent reasoning
+                    </Typography>
+                  </Box>
+                  <CircularProgress size={14} sx={{ color: "#EC4899", ml: "auto" }} />
+                </Paper>
+              </Box>
+            )}
+
+            {/* AI-8: Tool activity indicator — dynamic per tool type */}
+            {toolActivity && (() => {
+              const TOOL_ICONS = {
+                search: { icon: <SearchIcon sx={{ fontSize: 16 }} />, emoji: "🔍", color: "#6366F1" },
+                web_search: { icon: <PublicIcon sx={{ fontSize: 16 }} />, emoji: "🌐", color: "#10B981" },
+                vision: { icon: <ImageIcon sx={{ fontSize: 16 }} />, emoji: "📷", color: "#F59E0B" },
+                calculator: { icon: <CalculateIcon sx={{ fontSize: 16 }} />, emoji: "🧮", color: "#8B5CF6" },
+                datetime: { icon: <AccessTimeIcon sx={{ fontSize: 16 }} />, emoji: "🕐", color: "#3B82F6" },
+                file_io: { icon: <FolderOpenIcon sx={{ fontSize: 16 }} />, emoji: "📁", color: "#EC4899" },
+                tool: { icon: <AutoFixHighIcon sx={{ fontSize: 16 }} />, emoji: "⚙️", color: "#6366F1" },
+              };
+              const cat = TOOL_ICONS[toolActivity.toolCategory] || TOOL_ICONS.tool;
+              return (
+                <Box display="flex" justifyContent="flex-start" mb={1}>
+                  <Paper
+                    className="animate-fade-in-up"
+                    elevation={0}
+                    sx={{
+                      px: 2.5, py: 1.5, borderRadius: 4, borderBottomLeftRadius: 4,
+                      background: isDark
+                        ? `linear-gradient(135deg, ${cat.color}1F, ${cat.color}14)`
+                        : `linear-gradient(135deg, ${cat.color}14, ${cat.color}0A)`,
+                      border: `1px solid ${isDark ? `${cat.color}40` : `${cat.color}26`}`,
+                      boxShadow: `0 4px 20px ${cat.color}1A`,
+                      display: "flex", alignItems: "center", gap: 1.5,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        display: "flex", alignItems: "center", gap: 0.5,
+                        "@keyframes pulse": {
+                          "0%, 100%": { opacity: 1 },
+                          "50%": { opacity: 0.4 },
+                        },
+                        animation: "pulse 1.5s ease-in-out infinite",
+                        color: cat.color,
+                      }}
+                    >
+                      {cat.icon}
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" sx={{ fontWeight: 600, color: cat.color, display: "block", fontSize: 12 }}>
+                        {cat.emoji} {toolActivity.label}
+                      </Typography>
+                      {toolActivity.query && (
+                        <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 11, fontStyle: "italic" }}>
+                          "{toolActivity.query.length > 60 ? toolActivity.query.slice(0, 60) + "..." : toolActivity.query}"
+                        </Typography>
+                      )}
+                    </Box>
+                    <CircularProgress size={14} sx={{ color: cat.color, ml: "auto" }} />
+                  </Paper>
+                </Box>
+              );
+            })()}
             <div ref={chatEndRef} />
           </Box>
 
@@ -926,7 +1116,33 @@ export default function ChatbotApp() {
               border: `1px solid ${isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.12)"}`,
               boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
             }}>
+
+              {/* AI-7: Image preview */}
+              {chatImage && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, py: 0.5 }}>
+                  <Box
+                    component="img"
+                    src={chatImage}
+                    alt="Attached"
+                    sx={{ width: 48, height: 48, borderRadius: 2, objectFit: "cover", border: "1px solid rgba(99,102,241,0.3)" }}
+                  />
+                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11 }}>Image attached for analysis</Typography>
+                  <IconButton size="small" onClick={() => setChatImage(null)} sx={{ p: 0.3, color: "text.secondary" }}>
+                    <CloseIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Box>
+              )}
+
+              <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", flex: 1 }}>
               <input type="file" ref={fileInputRef} hidden multiple accept=".pdf,.xlsx,.xls,.txt,.csv,.png,.jpg,.jpeg,.gif,.webp" onChange={handleFileUpload} />
+              <input type="file" ref={chatImageInputRef} hidden accept="image/png,image/jpeg,image/gif,image/webp" onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => setChatImage(reader.result);
+                reader.readAsDataURL(file);
+                if (chatImageInputRef.current) chatImageInputRef.current.value = "";
+              }} />
               <Tooltip title={activeThreadId ? "Upload file" : "Select a thread first"}>
                 <span>
                   <IconButton
@@ -942,6 +1158,47 @@ export default function ChatbotApp() {
                 </span>
               </Tooltip>
 
+              {/* AI-7: Image attach for vision */}
+              <Tooltip title="Attach image for analysis">
+                <IconButton
+                  onClick={() => chatImageInputRef.current?.click()}
+                  sx={{
+                    color: chatImage ? "#6366F1" : "text.secondary",
+                    "&:hover": { color: "primary.main", bgcolor: "rgba(99,102,241,0.1)" },
+                  }}
+                >
+                  <ImageIcon />
+                </IconButton>
+              </Tooltip>
+
+              {/* AI-2: Multi-agent toggle */}
+              <Tooltip title="Multi-agent Reasoning (Deeper analysis)">
+                <IconButton
+                  onClick={() => setUseMultiAgent(!useMultiAgent)}
+                  sx={{
+                    color: useMultiAgent ? "#EC4899" : "text.secondary",
+                    "&:hover": { color: "#EC4899", bgcolor: "rgba(236,72,153,0.1)" },
+                    position: "relative",
+                  }}
+                >
+                  <AutoFixHighIcon />
+                  {useMultiAgent && (
+                    <Box
+                      sx={{
+                        position: "absolute",
+                        top: 6,
+                        right: 6,
+                        width: 8,
+                        height: 8,
+                        bgcolor: "#EC4899",
+                        borderRadius: "50%",
+                        boxShadow: "0 0 4px #EC4899",
+                      }}
+                    />
+                  )}
+                </IconButton>
+              </Tooltip>
+
               <TextField
                 fullWidth
                 size="small"
@@ -950,6 +1207,22 @@ export default function ChatbotApp() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+                }}
+                onPaste={(e) => {
+                  // AI-7: Handle pasted images
+                  const items = e.clipboardData?.items;
+                  if (!items) return;
+                  for (const item of items) {
+                    if (item.type.startsWith("image/")) {
+                      e.preventDefault();
+                      const file = item.getAsFile();
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => setChatImage(reader.result);
+                      reader.readAsDataURL(file);
+                      return;
+                    }
+                  }
                 }}
                 multiline
                 maxRows={4}
@@ -974,24 +1247,63 @@ export default function ChatbotApp() {
               >
                 <SendIcon sx={{ fontSize: 20 }} />
               </Button>
+              </Box>
             </Box>
           </Box>
         </Box>
       </Box>
 
       {/* New Thread Dialog */}
-      <Dialog open={newThreadDialog} onClose={() => setNewThreadDialog(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3, zIndex: 9999 } }}>
+      <Dialog open={newThreadDialog} onClose={() => { setNewThreadDialog(false); setNewThreadPrompt(""); }} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3, zIndex: 9999 } }}>
         <DialogTitle sx={{ fontWeight: 600 }}>New Conversation</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus fullWidth size="small" label="Title (optional)" placeholder="e.g. Project Discussion"
             value={newThreadTitle} onChange={(e) => setNewThreadTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCreateThread()} sx={{ mt: 1 }}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleCreateThread()} sx={{ mt: 1 }}
+          />
+          <TextField
+            fullWidth size="small" label="System Prompt (optional)" placeholder="e.g. You are a legal expert. Always cite relevant laws."
+            value={newThreadPrompt} onChange={(e) => setNewThreadPrompt(e.target.value)}
+            multiline minRows={3} maxRows={6}
+            sx={{ mt: 2 }}
+            inputProps={{ maxLength: 2000 }}
+            helperText={`${newThreadPrompt.length}/2000 — Customize how  behaves in this thread`}
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setNewThreadDialog(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button onClick={() => { setNewThreadDialog(false); setNewThreadPrompt(""); }} sx={{ textTransform: "none" }}>Cancel</Button>
           <Button variant="contained" onClick={handleCreateThread} sx={{ textTransform: "none" }}>Create</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* System Prompt Edit Dialog (AI-5) */}
+      <Dialog open={promptDialogOpen} onClose={() => setPromptDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <DialogTitle sx={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 1 }}>
+          <AutoFixHighIcon sx={{ color: "#6366F1" }} />
+          System Prompt
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: 13 }}>
+            Customize how  behaves in this thread. The AI will follow these instructions for every message.
+          </Typography>
+          <TextField
+            autoFocus fullWidth
+            placeholder={"e.g. You are a senior Python developer. Review my code for bugs, performance issues, and best practices. Always explain your reasoning."}
+            value={editingPrompt} onChange={(e) => setEditingPrompt(e.target.value)}
+            multiline minRows={4} maxRows={10}
+            inputProps={{ maxLength: 2000 }}
+            helperText={`${editingPrompt.length}/2000`}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          {editingPrompt && (
+            <Button onClick={() => setEditingPrompt("")} color="error" sx={{ textTransform: "none", mr: "auto" }}>
+              Clear prompt
+            </Button>
+          )}
+          <Button onClick={() => setPromptDialogOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" onClick={handleSavePrompt} sx={{ textTransform: "none" }}>Save</Button>
         </DialogActions>
       </Dialog>
 

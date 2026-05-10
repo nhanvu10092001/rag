@@ -9,6 +9,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=10000)
     thread_id: Optional[str] = None
     model: Optional[str] = Field(None, description="LLM model to use (e.g. gpt-4o, gpt-4o-mini)")
+    use_multi_agent: Optional[bool] = Field(False, description="AI-2: Enable multi-agent workflow (planner → executor → reviewer)")
 
     @validator('message')
     def message_not_empty(cls, v):
@@ -26,19 +27,24 @@ class StreamChunk(BaseModel):
 
 class CreateThreadRequest(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
+    team_id: Optional[int] = Field(None, description="Optional team ID for shared workspace")
+    system_prompt: Optional[str] = Field(None, max_length=2000, description="Custom system prompt for AI behavior in this thread")
 
 class UpdateThreadRequest(BaseModel):
-    title: str = Field(..., max_length=200)
+    title: Optional[str] = Field(None, max_length=200)
+    system_prompt: Optional[str] = Field(None, max_length=2000, description="Custom system prompt for AI behavior")
 
-    @validator('title')
+    @validator('title', pre=True, always=False)
     def title_not_empty(cls, v):
-        if not v.strip():
+        if v is not None and not v.strip():
             raise ValueError('Title cannot be empty or whitespace only')
-        return v.strip()
+        return v.strip() if v else v
 
 class ThreadResponse(BaseModel):
     thread_id: str
     title: Optional[str] = None
+    system_prompt: Optional[str] = None
+    conversation_summary: Optional[str] = None
     created_at: datetime
     message_count: int
 

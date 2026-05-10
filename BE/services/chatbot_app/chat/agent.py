@@ -21,12 +21,21 @@ from rag_config import llm_utils_rag_config
 
 load_dotenv()
 
+# AI-6: Import custom tools (web search, datetime, calculator)
+from .custom_tools import CUSTOM_TOOLS
+
+# AI-1: Import MCP I/O tools bridge
+from .mcp_tools import get_mcp_langchain_tools
+
 
 # ── Provider configuration ─────────────────────────────────────────────────
 # Base URLs for OpenAI-compatible providers
 PROVIDER_BASE_URLS = {
     "qwen": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 }
+
+# AI-3: Summarization threshold
+SUMMARY_THRESHOLD = int(os.getenv("SUMMARY_THRESHOLD", 30))
 
 
 def _create_llm(provider: str, model_id: str, api_key: str, temperature: float = 0.7):
@@ -95,6 +104,10 @@ class AgentState(TypedDict):
     uploaded_file_names: Optional[list]  # file names in the thread
     model_name: Optional[str]  # user-selected LLM model override
     provider: Optional[str]  # LLM provider: "openai", "google", "anthropic", etc.
+    custom_system_prompt: Optional[str]  # user-defined system prompt for this thread
+    conversation_summary: Optional[str]  # AI-3: compressed conversation context
+    image_files: Optional[dict]  # AI-7: {file_name: s3_path} for images in thread
+    use_multi_agent: bool  # AI-2: delegate to multi-agent workflow
 
 
 def _make_rag_plugin(api_key: str) -> RAGPlugin:
@@ -154,36 +167,69 @@ class ChatAgent:
             return "tools"
         return "end"
 
-    async def _run_tools(self, state: AgentState) -> Dict[str, Any]:
-        """Execute tool calls using the user's API key for RAG."""
+    def _get_all_tools(self, state: AgentState) -> list:
+        """Build the full list of tools available to the agent for this request."""
         api_key = state.get("api_key") or os.getenv("OPENAI_API_KEY", "")
         collection_name = state.get("collection_name", "")
+        has_rag_files = state.get("has_rag_files", False)
+        image_files = state.get("image_files") or {}
 
-        rag_plugin = _make_rag_plugin(api_key)
-        rag_query_tool = RAGQueryTool(rag_plugin=rag_plugin)
+        tools = []
 
-        # Override _arun to always inject vs_id=[thread_id] for thread-scoped retrieval
-        if collection_name:
-            original_arun = rag_query_tool._arun
+        # 1. RAG Query Tool (when thread has indexed files)
+        if has_rag_files and collection_name:
+            rag_plugin = _make_rag_plugin(api_key)
+            rag_query_tool = RAGQueryTool(rag_plugin=rag_plugin)
 
-            async def scoped_arun(
-                query,
-                collection_name=collection_name,
-                vs_id=None,
-                file_name="",
-                **kwargs,
-            ):
-                return await original_arun(
-                    query=query,
+            if collection_name:
+                original_arun = rag_query_tool._arun
+
+                async def scoped_arun(
+                    query,
                     collection_name=collection_name,
-                    vs_id=[collection_name],
-                    file_name=file_name,
+                    vs_id=None,
+                    file_name="",
                     **kwargs,
-                )
+                ):
+                    return await original_arun(
+                        query=query,
+                        collection_name=collection_name,
+                        vs_id=[collection_name],
+                        file_name=file_name,
+                        **kwargs,
+                    )
 
-            rag_query_tool._arun = scoped_arun
+                rag_query_tool._arun = scoped_arun
 
-        tool_node = ToolNode([rag_query_tool])
+            tools.append(rag_query_tool)
+
+        # 2. AI-6: Custom tools (web search, datetime, calculator) — always available
+        tools.extend(CUSTOM_TOOLS)
+
+        # 3. AI-7: Vision tool (when thread has image files)
+        if image_files:
+            from .vision_tool import VisionAnalysisTool
+            vision_tool = VisionAnalysisTool(
+                api_key=api_key,
+                thread_id=collection_name or "",
+                image_files=image_files,
+            )
+            tools.append(vision_tool)
+
+        # 4. AI-1: MCP I/O tools (always available)
+        try:
+            mcp_tools = get_mcp_langchain_tools()
+            if mcp_tools:
+                tools.extend(mcp_tools)
+        except Exception as e:
+            logger.warning(f"MCP tools unavailable: {e}")
+
+        return tools
+
+    async def _run_tools(self, state: AgentState) -> Dict[str, Any]:
+        """Execute tool calls using the full set of active tools."""
+        tools = self._get_all_tools(state)
+        tool_node = ToolNode(tools)
         result = await tool_node.ainvoke(state)
         return result
 
@@ -238,11 +284,47 @@ class ChatAgent:
             messages = messages[1:]
         return messages
 
+    async def _summarize_messages(
+        self, messages: list[BaseMessage], api_key: str, provider: str, model_name: str
+    ) -> str:
+        """AI-3: Summarize a list of messages into a compact paragraph."""
+        try:
+            summarize_llm = _create_llm(
+                provider=provider,
+                model_id=model_name,
+                api_key=api_key,
+                temperature=0.3,
+            )
+            summary_prompt = SystemMessage(content=(
+                "You are a conversation summarizer. Summarize the following conversation "
+                "into a compact paragraph that preserves all key facts, decisions, "
+                "questions asked, answers given, and important context. "
+                "Be concise but thorough. Write in the same language as the conversation."
+            ))
+            # Convert messages to a readable format
+            msg_texts = []
+            for msg in messages:
+                if isinstance(msg, HumanMessage):
+                    msg_texts.append(f"User: {msg.content}")
+                elif isinstance(msg, AIMessage):
+                    content = msg.content if msg.content else "[tool call]"
+                    msg_texts.append(f"Assistant: {content}")
+
+            conversation_text = "\n".join(msg_texts)
+            human_msg = HumanMessage(content=f"Summarize this conversation:\n\n{conversation_text}")
+
+            response = await summarize_llm.ainvoke([summary_prompt, human_msg])
+            return response.content
+        except Exception as e:
+            logger.error(f"Failed to summarize messages: {e}")
+            return ""
+
     async def _call_model(self, state: AgentState) -> Dict[str, Any]:
         messages = state["messages"]
         has_rag_files = state.get("has_rag_files", False)
         collection_name = state.get("collection_name", "")
         api_key = state.get("api_key") or os.getenv("OPENAI_API_KEY", "")
+        image_files = state.get("image_files") or {}
 
         system_message = """You are ** Assistant** — an intelligent, multi-purpose AI assistant built into the  platform.
 
@@ -254,15 +336,22 @@ class ChatAgent:
 5. **Creative Writing** — Draft emails, reports, proposals, articles, and other content.
 6. **Multilingual Support** — Communicate fluently in Vietnamese, English, and other languages. Always respond in the same language the user uses.
 
-## 📋 Response Guidelines
-- **Be concise yet thorough** — Provide complete answers without unnecessary filler.
-- **Use Markdown formatting** — Use headers, bullet points, bold text, code blocks, and tables for readability.
-- **Cite sources when using documents** — When answering from uploaded files, mention which document the information comes from.
-- **Be honest about limitations** — If you're unsure or don't have enough context, say so clearly rather than guessing.
-- **Be professional and friendly** — Maintain a helpful, positive tone.
-- **Prioritize accuracy** — Double-check facts and provide well-reasoned answers.
-- **Match the user's language** — If the user writes in Vietnamese, respond in Vietnamese. If in English, respond in English.
+## 🔧 Available Tools
+You always have access to these tools:
+- **web_search** — Search the internet for current information, news, facts (use DuckDuckGo)
+- **get_current_datetime** — Get the current date and time
+- **calculator** — Evaluate mathematical expressions safely
 """
+
+        # AI-5: Prepend custom system prompt if configured
+        custom_prompt = state.get("custom_system_prompt")
+        if custom_prompt:
+            system_message = f"""## 🎯 Custom Instructions (from user)
+{custom_prompt}
+
+---
+
+{system_message}"""
 
         if has_rag_files:
             system_message += """
@@ -298,6 +387,36 @@ class ChatAgent:
 • Always provide a complete, final response after using tools
 """
 
+        # AI-7: Add vision tool instructions if images are available
+        if image_files:
+            image_names = list(image_files.keys())
+            system_message += f"""
+**You have access to the analyze_image tool for visual analysis**
+
+Available images: {', '.join(image_names)}
+
+✅ Use analyze_image when:
+• The user asks about what an image shows or contains
+• The user wants OCR / text extraction from an image
+• The user asks to describe, compare, or analyze uploaded images
+
+🔧 Usage: Provide the file_name and optionally a specific question about the image.
+"""
+
+        # AI-1: Add MCP I/O tool instructions if available
+        try:
+            mcp_tools = get_mcp_langchain_tools()
+            if mcp_tools:
+                mcp_names = [t.name for t in mcp_tools]
+                system_message += f"""
+**You have access to file system tools: {', '.join(mcp_names)}**
+
+Use these tools when the user asks about files or directories on the server.
+⚠️ Only read-only operations are available for security reasons.
+"""
+        except Exception:
+            pass
+
         MAX_MESSAGES = int(os.getenv("MAX_MESSAGES", 20))
 
         cleaned_messages = self._ensure_tool_response_pairs(messages)
@@ -309,6 +428,16 @@ class ChatAgent:
         trimmed_messages = self._ensure_valid_message_start(trimmed_messages)
 
         full_messages = [SystemMessage(content=system_message)]
+
+        # AI-3: Prepend conversation summary if available
+        conversation_summary = state.get("conversation_summary")
+        if conversation_summary:
+            full_messages.append(SystemMessage(content=(
+                f"## 📝 Previous Conversation Summary\n"
+                f"The following is a summary of earlier messages in this conversation:\n\n"
+                f"{conversation_summary}\n\n"
+                f"Use this context to maintain continuity."
+            )))
 
         # Append uploaded file names to the last user message (benchmark_be pattern)
         uploaded_file_names = state.get("uploaded_file_names", [])
@@ -341,12 +470,10 @@ class ChatAgent:
             temperature=temperature,
         )
 
-        if has_rag_files and collection_name:
-            rag_plugin = _make_rag_plugin(api_key)
-            rag_query_tool = RAGQueryTool(rag_plugin=rag_plugin)
-            # Override _arun to always inject vs_id=[thread_id] for thread-scoped retrieval
-
-            model = model.bind_tools([rag_query_tool])
+        # Bind all available tools to the model
+        tools = self._get_all_tools(state)
+        if tools:
+            model = model.bind_tools(tools)
 
         response = await model.ainvoke(full_messages)
         return {
@@ -417,9 +544,51 @@ class ChatAgent:
         uploaded_file_names: list = None,
         model_name: str = None,
         provider: str = "openai",
+        custom_system_prompt: str = None,
+        conversation_summary: str = None,
+        image_files: dict = None,
+        use_multi_agent: bool = False,
     ) -> AsyncGenerator[Dict[str, Any], None]:
-        """Stream chat response using LangGraph's astream_events with checkpointing."""
+        """Stream chat response using LangGraph's astream_events with checkpointing.
 
+        When *use_multi_agent* is True, the request is delegated to the
+        multi-agent pipeline (AI-2: Planner → Executor → Reviewer) instead
+        of the standard single-agent graph.
+        """
+
+        # ── AI-2: Multi-agent delegation ─────────────────────────────────
+        if use_multi_agent:
+            logger.info(f"Multi-agent mode enabled for thread {thread_id}")
+            from .multi_agent import multi_agent_workflow
+
+            # Build tools list for the executor to use
+            temp_state = {
+                "api_key": api_key,
+                "collection_name": thread_id if has_rag_files else "",
+                "has_rag_files": has_rag_files,
+                "image_files": image_files or {},
+            }
+            tools = self._get_all_tools(temp_state)
+
+            async for chunk in multi_agent_workflow.run(
+                message=message,
+                api_key=api_key,
+                provider=provider,
+                model_name=model_name or "gpt-4o-mini",
+                tools=tools,
+                has_rag_files=has_rag_files,
+                collection_name=thread_id if has_rag_files else "",
+                uploaded_file_names=uploaded_file_names,
+                custom_system_prompt=custom_system_prompt,
+                conversation_summary=conversation_summary,
+                image_files=image_files,
+            ):
+                # Inject thread_id into every chunk
+                chunk["thread_id"] = thread_id
+                yield chunk
+            return  # Exit early — multi-agent handled everything
+
+        # ── Standard single-agent flow ───────────────────────────────────
         user_message = {
             "messages": [HumanMessage(content=message)],
             "has_rag_files": has_rag_files,
@@ -428,6 +597,9 @@ class ChatAgent:
             "uploaded_file_names": uploaded_file_names or [],
             "model_name": model_name,
             "provider": provider,
+            "custom_system_prompt": custom_system_prompt,
+            "conversation_summary": conversation_summary,
+            "image_files": image_files or {},
         }
 
         if not config:
@@ -455,6 +627,22 @@ class ChatAgent:
 
             sources = []  # Collect RAG source filenames
 
+            # ── Tool name → friendly label mapping ──────────────────────────
+            TOOL_LABELS = {
+                "rag_query": ("search", "Searching documents..."),
+                "get_answer": ("search", "Searching documents..."),
+                "web_search": ("web_search", "Searching the web..."),
+                "get_current_datetime": ("datetime", "Getting current time..."),
+                "calculator": ("calculator", "Calculating..."),
+                "analyze_image": ("vision", "Analyzing image..."),
+                # MCP I/O tools
+                "file_read": ("file_io", "Reading file..."),
+                "directory_list": ("file_io", "Listing directory..."),
+                "file_exists": ("file_io", "Checking file..."),
+                "file_info": ("file_io", "Getting file info..."),
+                "find_files": ("file_io", "Finding files..."),
+            }
+
             async for event in app.astream_events(
                 user_message,
                 config=config,
@@ -474,9 +662,39 @@ class ChatAgent:
                                 "thread_id": thread_id,
                             }
 
+                # AI-8: Tool use visibility — emit tool_start/tool_end events
+                elif event_type == "on_tool_start":
+                    tool_name = event.get("name", "unknown")
+                    tool_input = event.get("data", {}).get("input", {})
+                    query_preview = ""
+                    if isinstance(tool_input, dict):
+                        query_preview = tool_input.get("query", "") or tool_input.get("expression", "") or tool_input.get("file_name", "")
+                    elif isinstance(tool_input, str):
+                        query_preview = tool_input[:100]
+
+                    tool_category, tool_label = TOOL_LABELS.get(
+                        tool_name, ("tool", f"Using {tool_name}...")
+                    )
+                    yield {
+                        "type": "tool_start",
+                        "content": tool_label,
+                        "thread_id": thread_id,
+                        "metadata": {
+                            "tool": tool_name,
+                            "tool_category": tool_category,
+                            "query": query_preview[:100] if query_preview else "",
+                        },
+                    }
+
                 # Capture tool outputs to extract source file references
                 elif event_type == "on_tool_end":
                     tool_output = event.get("data", {}).get("output")
+                    # Emit tool_end event for UI
+                    yield {
+                        "type": "tool_end",
+                        "content": "",
+                        "thread_id": thread_id,
+                    }
                     if tool_output and isinstance(tool_output, dict):
                         # RAGQueryTool returns {status, query, answer, collection_name}
                         if tool_output.get("status") == "success":

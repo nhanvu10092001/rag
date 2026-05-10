@@ -13,6 +13,7 @@ from auth.schemas import (
     SUPPORTED_PROVIDERS,
 )
 from auth.utils import gettoken, get_user_from_token
+from services.audit_service import log_action as audit_log
 
 from middleware.rate_limit import limiter
 
@@ -22,13 +23,22 @@ router = APIRouter(prefix="/auth", tags=["AUTH"])
 @router.post("/register")
 @limiter.limit("3/minute")
 async def register(request_obj: Request, request: AccountCreate, db: Session = Depends(get_db)):
-    return await service.register(request.model_dump(), db)
+    result = await service.register(request.model_dump(), db)
+    audit_log(db, "register", user_id=result.id, username=result.username,
+             resource_type="account", resource_id=str(result.id), request=request_obj)
+    return result
 
 
 @router.post("/login")
 @limiter.limit("5/minute")
 async def login(request: Request, request_body: LoginRequest, db: Session = Depends(get_db)):
-    return await service.login(request_body.model_dump(), db)
+    result = await service.login(request_body.model_dump(), db)
+    # Log successful login
+    user = db.query(service.Account).filter(service.Account.username == request_body.username).first()
+    if user:
+        audit_log(db, "login", user_id=user.id, username=user.username,
+                 resource_type="session", request=request)
+    return result
 
 
 @router.get("/me")

@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, status, Request, Depends, File, UploadFile, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
+from typing import Optional, List, AsyncGenerator
 
 from .schemas import (
     ChatRequest,
@@ -29,6 +31,8 @@ from typing import AsyncGenerator, List
 
 
 from middleware.rate_limit import limiter
+from services.usage_service import log_usage
+from services.audit_service import log_action as audit_log
 
 router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])
 
@@ -73,6 +77,20 @@ def _get_thread_file_names(thread_id: str, db: Session) -> list[str]:
         .all()
     )
     return [f.file_name for f in files if f.file_name]
+
+
+def _get_thread_image_files(thread_id: str, db: Session) -> dict:
+    """AI-7: Return {file_name: s3_path} for image files in a thread."""
+    IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+    files = (
+        db.query(ThreadFile)
+        .filter(
+            ThreadFile.thread_id == thread_id,
+            ThreadFile.file_type.in_(IMAGE_TYPES),
+        )
+        .all()
+    )
+    return {f.file_name: f.s3_path for f in files if f.file_name}
 
 
 def _get_api_key_or_raise(user_id: int, provider: str, db: Session) -> str:
@@ -138,10 +156,20 @@ async def stream_chat(
         # Check if thread has RAG-indexed files
         has_rag_files = _thread_has_indexed_files(thread_id, db_session)
         uploaded_file_names = _get_thread_file_names(thread_id, db_session) if has_rag_files else []
-        logger.info(f"Thread {thread_id} has_rag_files={has_rag_files}, files={uploaded_file_names}, model={selected_model}, provider={provider}")
+        custom_system_prompt = await thread_manager.get_thread_system_prompt(thread_id, db_session)
+
+        # AI-3: Load existing conversation summary
+        conversation_summary = await thread_manager.get_thread_summary(thread_id, db_session)
+
+        # AI-7: Get image files for vision tool
+        image_files = _get_thread_image_files(thread_id, db_session)
+
+        logger.info(f"Thread {thread_id} has_rag_files={has_rag_files}, files={uploaded_file_names}, images={len(image_files)}, model={selected_model}, provider={provider}")
 
         async def generate_stream() -> AsyncGenerator[str, None]:
             assistant_response = ""
+            import time as _time
+            _stream_start = _time.monotonic()
             try:
                 config = {
                     "configurable": {
@@ -160,6 +188,10 @@ async def stream_chat(
                     uploaded_file_names=uploaded_file_names,
                     model_name=selected_model,
                     provider=provider,
+                    custom_system_prompt=custom_system_prompt,
+                    conversation_summary=conversation_summary,
+                    image_files=image_files,
+                    use_multi_agent=chat_request.use_multi_agent or False,
                 ):
                     logger.debug(f"Received chunk type: {chunk['type']}")
                     if chunk["type"] == "content":
@@ -184,9 +216,64 @@ async def stream_chat(
                         await thread_manager.add_message(
                             thread_id, "assistant", assistant_response, store_db
                         )
+
+                        # AI-3: Trigger conversation summarization if thread is long
+                        try:
+                            from .models import ChatMessage as CM
+                            msg_count = store_db.query(CM).filter(CM.thread_id == thread_id).count()
+                            SUMMARY_THRESHOLD = int(os.getenv("SUMMARY_THRESHOLD", "30"))
+                            if msg_count > SUMMARY_THRESHOLD:
+                                # Get the older messages to summarize
+                                older_msgs = (
+                                    store_db.query(CM)
+                                    .filter(CM.thread_id == thread_id)
+                                    .order_by(CM.created_at.asc())
+                                    .limit(msg_count - 20)  # keep last 20 un-summarized
+                                    .all()
+                                )
+                                from langchain_core.messages import HumanMessage as HM, AIMessage as AIM
+                                lc_msgs = []
+                                for m in older_msgs:
+                                    if m.role == "user":
+                                        lc_msgs.append(HM(content=m.content))
+                                    else:
+                                        lc_msgs.append(AIM(content=m.content))
+                                if lc_msgs:
+                                    summary = await chat_agent._summarize_messages(
+                                        lc_msgs, api_key, provider, selected_model
+                                    )
+                                    if summary:
+                                        await thread_manager.update_thread_summary(
+                                            thread_id, summary, store_db
+                                        )
+                                        logger.info(f"Conversation summarized for thread {thread_id}")
+                        except Exception as sum_err:
+                            logger.warning(f"Conversation summarization skipped: {sum_err}")
                     finally:
                         store_db.close()
                     logger.info(f"Chat response completed for user {user_id}, thread {thread_id}")
+
+                    # ADMIN-2: Log usage (estimate tokens from char count)
+                    try:
+                        from database import SessionLocal as _SL
+                        usage_db = _SL()
+                        prompt_tokens = len(chat_request.message) // 4  # rough estimate
+                        completion_tokens = len(assistant_response) // 4
+                        duration_ms = int((_time.monotonic() - _stream_start) * 1000)
+                        log_usage(
+                            usage_db,
+                            user_id=int(user_id),
+                            thread_id=thread_id,
+                            model_id=selected_model,
+                            provider=provider,
+                            tokens_prompt=prompt_tokens,
+                            tokens_completion=completion_tokens,
+                            endpoint="/chatbot/chat/stream",
+                            duration_ms=duration_ms,
+                        )
+                        usage_db.close()
+                    except Exception as usage_err:
+                        logger.warning(f"Usage logging skipped: {usage_err}")
 
                 # Send end signal
                 end_chunk = StreamChunk(
@@ -234,7 +321,13 @@ async def create_thread(
         current_user = get_user_from_token(token, db_session)
         user_id = str(current_user.id)
 
-        thread_id = await thread_manager.create_thread(user_id, db_session, req.title)
+        thread_id = await thread_manager.create_thread(
+            user_id=user_id, 
+            db=db_session, 
+            title=req.title, 
+            system_prompt=req.system_prompt,
+            team_id=req.team_id
+        )
         return {"thread_id": thread_id, "message": "Thread created successfully"}
     except Exception as e:
         raise HTTPException(
@@ -384,24 +477,46 @@ async def export_thread(
 
 
 @router.patch("/threads/{thread_id}")
-async def rename_thread(
+async def update_thread_settings(
     thread_id: str,
     request: Request,
     req: UpdateThreadRequest,
     db_session: Session = Depends(get_db),
 ):
-    """Rename a thread title if the user owns it."""
+    """Update thread settings (title, system_prompt)."""
     token = gettoken(request)
     current_user = get_user_from_token(token, db_session)
     user_id = str(current_user.id)
-    success = await thread_manager.rename_thread(thread_id, req.title, user_id, db_session)
+
+    # Determine which fields to update
+    update_kwargs = {}
+    if req.title is not None:
+        update_kwargs["title"] = req.title
+    # system_prompt: None means clear, missing (not in payload) means don't change
+    # Pydantic will set it to None if explicitly sent as null
+    raw_body = await request.body()
+    import json as _json
+    try:
+        body_dict = _json.loads(raw_body)
+    except Exception:
+        body_dict = {}
+
+    if "system_prompt" in body_dict:
+        update_kwargs["system_prompt"] = req.system_prompt  # could be None (clear) or string
+    else:
+        update_kwargs["system_prompt"] = ...  # Ellipsis = don't change
+
+    success = await thread_manager.update_thread(
+        thread_id, user_id, db_session, **update_kwargs
+    )
     if not success:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Thread not found or access denied",
         )
-    return {"message": "Thread renamed successfully", "thread_id": thread_id}
+    return {"message": "Thread updated successfully", "thread_id": thread_id}
 
+@router.delete("/threads/{thread_id}")
 async def delete_thread(
     thread_id: str,
     request: Request,
@@ -760,5 +875,87 @@ async def chatbot_health():
     return {
         "status": "healthy",
         "service": " Chatbot",
-        "features": ["streaming", "threads", "file_upload", "rag"],
+        "features": ["streaming", "threads", "file_upload", "rag", "evaluation"],
     }
+
+
+# ==================== AI-4: RAG Evaluation Pipeline ====================
+
+class EvaluateRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=5000)
+    answer: str = Field(..., min_length=1, max_length=10000)
+    contexts: Optional[List[str]] = Field(None, description="Retrieved context chunks used to generate the answer")
+    model: Optional[str] = Field(None, description="Model to use for evaluation")
+
+
+class BatchEvaluateRequest(BaseModel):
+    qa_pairs: List[EvaluateRequest] = Field(..., min_length=1, max_length=50)
+    model: Optional[str] = Field(None, description="Model to use for evaluation")
+
+
+@router.post("/evaluate")
+@limiter.limit("10/minute")
+async def evaluate_rag(
+    req: EvaluateRequest,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """AI-4: Evaluate a single RAG response for relevance, faithfulness, and answer quality."""
+    from .rag_evaluator import evaluate_rag_response
+
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+
+    # Get API key
+    eval_model = req.model or "gpt-4o-mini"
+    model_info = get_model_by_id(eval_model, db_session)
+    provider = model_info["provider"] if model_info else "openai"
+    api_key = _get_api_key_or_raise(current_user.id, provider, db_session)
+
+    result = await evaluate_rag_response(
+        question=req.question,
+        answer=req.answer,
+        contexts=req.contexts,
+        api_key=api_key,
+        provider=provider,
+        model_name=eval_model,
+    )
+
+    return result
+
+
+@router.post("/evaluate/batch")
+@limiter.limit("5/minute")
+async def evaluate_rag_batch(
+    req: BatchEvaluateRequest,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """AI-4: Batch evaluate multiple RAG responses with aggregate metrics."""
+    from .rag_evaluator import batch_evaluate
+
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+
+    eval_model = req.model or "gpt-4o-mini"
+    model_info = get_model_by_id(eval_model, db_session)
+    provider = model_info["provider"] if model_info else "openai"
+    api_key = _get_api_key_or_raise(current_user.id, provider, db_session)
+
+    qa_pairs = [
+        {
+            "question": pair.question,
+            "answer": pair.answer,
+            "contexts": pair.contexts,
+        }
+        for pair in req.qa_pairs
+    ]
+
+    result = await batch_evaluate(
+        qa_pairs=qa_pairs,
+        api_key=api_key,
+        provider=provider,
+        model_name=eval_model,
+    )
+
+    return result

@@ -14,6 +14,7 @@ class Account(Base):
     full_name = Column(String(100), nullable=True)
     is_active = Column(Boolean, default=True)
     is_superuser = Column(Boolean, default=False)
+    role = Column(String(20), default="user", nullable=False)  # "user" | "admin" | "superadmin"
     openai_api_key = Column(Text, nullable=True)  # Encrypted with Fernet
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

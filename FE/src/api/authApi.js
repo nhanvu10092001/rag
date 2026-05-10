@@ -41,6 +41,28 @@ export const authApi = {
   getApiKeys: () => api.get("/auth/api-keys"),
   setApiKey: (provider, apiKey) => api.put(`/auth/api-keys/${provider}`, { api_key: apiKey }),
   removeApiKey: (provider) => api.delete(`/auth/api-keys/${provider}`),
+  // Admin Endpoints
+  getAdminDashboard: () => api.get("/admin/dashboard"),
+  getAdminUsers: () => api.get("/admin/users"),
+  updateUserRole: (id, role) => api.patch(`/admin/users/${id}/role`, { role }),
+  updateUserStatus: (id, isActive) => api.patch(`/admin/users/${id}/status`, { is_active: isActive }),
+  getAuditLogs: () => api.get("/admin/audit-logs"),
+  getApiKeyAnalytics: () => api.get("/admin/api-key-analytics"),
+};
+
+// ==================== Admin API ====================
+export const adminApi = {
+  getDashboardStats: () => api.get("/admin/dashboard"),
+  getUsageStats: (days = 30) => api.get(`/admin/usage?days=${days}`),
+  getUserUsage: (userId, days = 30) => api.get(`/admin/usage/${userId}?days=${days}`),
+  listUsers: (page = 1, pageSize = 20, search = "") =>
+    api.get(`/admin/users?page=${page}&page_size=${pageSize}&search=${search}`),
+  updateUserRole: (userId, role) => api.patch(`/admin/users/${userId}/role`, { role }),
+  updateUserStatus: (userId, isActive) => api.patch(`/admin/users/${userId}/status`, { is_active: isActive }),
+  getAuditLogs: (params = {}) => api.get("/admin/audit-logs", { params }),
+  getAuditSummary: (days = 30) => api.get(`/admin/audit-logs/summary?days=${days}`),
+  getApiKeyAnalytics: (days = 30) => api.get(`/admin/api-key-analytics?days=${days}`),
 };
 
 export default api;
+

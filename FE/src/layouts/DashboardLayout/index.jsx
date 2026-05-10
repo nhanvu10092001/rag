@@ -10,6 +10,7 @@ import PeopleIcon from "@mui/icons-material/People";
 import PersonIcon from "@mui/icons-material/Person";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import ImageIcon from "@mui/icons-material/Image";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import MenuIcon from "@mui/icons-material/Menu";
 import LogoutIcon from "@mui/icons-material/Logout";
 import SearchIcon from "@mui/icons-material/Search";
@@ -28,6 +29,8 @@ const menuItems = [
   { type: "divider" },
   { text: "Chatbot App", icon: <SmartToyIcon />, path: "/chatbot", key: "chatbot" },
   { text: "Image App", icon: <ImageIcon />, path: "/image", key: "image" },
+  { type: "divider", adminOnly: true },
+  { text: "Admin Panel", icon: <AdminPanelSettingsIcon />, path: "/admin", key: "admin", adminOnly: true },
 ];
 
 export default function DashboardLayout() {
@@ -98,6 +101,11 @@ export default function DashboardLayout() {
       {/* Nav Items */}
       <List sx={{ flex: 1, px: 2, py: 1 }}>
         {menuItems.map((item, idx) => {
+          // If this item is specifically for admin, hide if user is not admin
+          if (item.adminOnly && !user?.is_superuser && user?.role !== "admin" && user?.role !== "superadmin") {
+            return null;
+          }
+
           if (item.type === "divider") {
             return <Divider key={`divider-${idx}`} light sx={{ background: "rgba(255,255,255,.08)", my: 1.5, mx: 1 }} />;
           }

@@ -1,8 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { ThemeProvider } from "@mui/material/styles";
-import CssBaseline from "@mui/material/CssBaseline";
-import theme from "./theme";
 import { AuthProvider } from "./context/AuthContext";
+import { AppThemeProvider } from "./context/ThemeContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
 import ChatLayout from "./layouts/ChatLayout";
@@ -13,11 +11,11 @@ import Accounts from "./pages/Accounts";
 import Profile from "./pages/Profile";
 import ChatbotApp from "./pages/ChatbotApp";
 import ImageApp from "./pages/ImageApp";
+import AdminDashboard from "./pages/AdminDashboard";
 
 export default function App() {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <AppThemeProvider>
       <AuthProvider>
         <Routes>
           {/* Public routes */}
@@ -36,12 +34,13 @@ export default function App() {
             <Route path="accounts" element={<Accounts />} />
             <Route path="profile" element={<Profile />} />
             <Route path="image" element={<ImageApp />} />
+            <Route path="admin" element={<AdminDashboard />} />
           </Route>
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
-    </ThemeProvider>
+    </AppThemeProvider>
   );
 }
