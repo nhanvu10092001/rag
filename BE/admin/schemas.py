@@ -17,6 +17,32 @@ class UpdateUserStatusRequest(BaseModel):
     is_active: bool
 
 
+class UpdateModelStatusRequest(BaseModel):
+    is_active: bool
+
+
+class UpdateModelRequest(BaseModel):
+    name: Optional[str] = Field(None, max_length=200)
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+    is_chat: Optional[bool] = None
+    is_vision: Optional[bool] = None
+    context_window: Optional[int] = Field(None, ge=1)
+    sort_order: Optional[int] = Field(None, ge=0)
+
+
+class CreateModelRequest(BaseModel):
+    model_id: str = Field(..., min_length=1, max_length=100)
+    name: str = Field(..., min_length=1, max_length=200)
+    provider: str = Field(..., min_length=1, max_length=50)
+    is_active: bool = True
+    is_chat: bool = True
+    is_vision: bool = False
+    context_window: int = Field(4096, ge=1)
+    description: Optional[str] = None
+    sort_order: int = Field(0, ge=0)
+
+
 class AuditLogQuery(BaseModel):
     user_id: Optional[int] = None
     action: Optional[str] = None

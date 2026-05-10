@@ -1,6 +1,5 @@
 import os
 from typing import Dict, Any, AsyncGenerator, Optional
-from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, END
 from langgraph.graph.message import add_messages
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -21,79 +20,16 @@ from rag_config import llm_utils_rag_config
 
 load_dotenv()
 
-# AI-6: Import custom tools (web search, datetime, calculator)
-from .custom_tools import CUSTOM_TOOLS
-
-# AI-1: Import MCP I/O tools bridge
-from .mcp_tools import get_mcp_langchain_tools
-
-
-# ── Provider configuration ─────────────────────────────────────────────────
-# Base URLs for OpenAI-compatible providers
-PROVIDER_BASE_URLS = {
-    "qwen": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-}
+# ── Centralized imports ────────────────────────────────────────────────────
+from .llm_factory import create_llm
+from .tools import get_all_tools
 
 # AI-3: Summarization threshold
 SUMMARY_THRESHOLD = int(os.getenv("SUMMARY_THRESHOLD", 30))
 
 
-def _create_llm(provider: str, model_id: str, api_key: str, temperature: float = 0.7):
-    """Factory: create the appropriate LangChain chat model for a provider.
-
-    Supports: openai, google, anthropic, qwen, ollama.
-    Falls back to ChatOpenAI for unknown providers.
-    """
-    if provider == "google":
-        try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            return ChatGoogleGenerativeAI(
-                model=model_id,
-                temperature=temperature,
-                google_api_key=api_key,
-            )
-        except ImportError:
-            logger.warning("langchain-google-genai not installed, falling back to ChatOpenAI")
-            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
-
-    if provider == "anthropic":
-        try:
-            from langchain_anthropic import ChatAnthropic
-            return ChatAnthropic(
-                model=model_id,
-                temperature=temperature,
-                anthropic_api_key=api_key,
-            )
-        except ImportError:
-            logger.warning("langchain-anthropic not installed, falling back to ChatOpenAI")
-            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
-
-    if provider == "ollama":
-        try:
-            from langchain_ollama import ChatOllama
-            return ChatOllama(
-                model=model_id,
-                temperature=temperature,
-            )
-        except ImportError:
-            logger.warning("langchain-ollama not installed, falling back to ChatOpenAI")
-            return ChatOpenAI(model=model_id, temperature=temperature, api_key=api_key)
-
-    if provider == "qwen":
-        base_url = PROVIDER_BASE_URLS.get("qwen")
-        return ChatOpenAI(
-            model=model_id,
-            temperature=temperature,
-            api_key=api_key,
-            base_url=base_url,
-        )
-
-    # Default: OpenAI or any OpenAI-compatible provider
-    return ChatOpenAI(
-        model=model_id,
-        temperature=temperature,
-        api_key=api_key,
-    )
+# Backward-compatible alias for modules that import _create_llm from agent
+_create_llm = create_llm
 
 
 class AgentState(TypedDict):
@@ -174,57 +110,15 @@ class ChatAgent:
         has_rag_files = state.get("has_rag_files", False)
         image_files = state.get("image_files") or {}
 
-        tools = []
+        rag_plugin = _make_rag_plugin(api_key) if has_rag_files else None
 
-        # 1. RAG Query Tool (when thread has indexed files)
-        if has_rag_files and collection_name:
-            rag_plugin = _make_rag_plugin(api_key)
-            rag_query_tool = RAGQueryTool(rag_plugin=rag_plugin)
-
-            if collection_name:
-                original_arun = rag_query_tool._arun
-
-                async def scoped_arun(
-                    query,
-                    collection_name=collection_name,
-                    vs_id=None,
-                    file_name="",
-                    **kwargs,
-                ):
-                    return await original_arun(
-                        query=query,
-                        collection_name=collection_name,
-                        vs_id=[collection_name],
-                        file_name=file_name,
-                        **kwargs,
-                    )
-
-                rag_query_tool._arun = scoped_arun
-
-            tools.append(rag_query_tool)
-
-        # 2. AI-6: Custom tools (web search, datetime, calculator) — always available
-        tools.extend(CUSTOM_TOOLS)
-
-        # 3. AI-7: Vision tool (when thread has image files)
-        if image_files:
-            from .vision_tool import VisionAnalysisTool
-            vision_tool = VisionAnalysisTool(
-                api_key=api_key,
-                thread_id=collection_name or "",
-                image_files=image_files,
-            )
-            tools.append(vision_tool)
-
-        # 4. AI-1: MCP I/O tools (always available)
-        try:
-            mcp_tools = get_mcp_langchain_tools()
-            if mcp_tools:
-                tools.extend(mcp_tools)
-        except Exception as e:
-            logger.warning(f"MCP tools unavailable: {e}")
-
-        return tools
+        return get_all_tools(
+            api_key=api_key,
+            collection_name=collection_name,
+            has_rag_files=has_rag_files,
+            image_files=image_files,
+            rag_plugin=rag_plugin,
+        )
 
     async def _run_tools(self, state: AgentState) -> Dict[str, Any]:
         """Execute tool calls using the full set of active tools."""
@@ -405,6 +299,7 @@ Available images: {', '.join(image_names)}
 
         # AI-1: Add MCP I/O tool instructions if available
         try:
+            from .tools.mcp_tools import get_mcp_langchain_tools
             mcp_tools = get_mcp_langchain_tools()
             if mcp_tools:
                 mcp_names = [t.name for t in mcp_tools]

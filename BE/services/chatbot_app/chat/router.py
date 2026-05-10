@@ -94,7 +94,17 @@ def _get_thread_image_files(thread_id: str, db: Session) -> dict:
 
 
 def _get_api_key_or_raise(user_id: int, provider: str, db: Session) -> str:
-    """Return the user's decrypted API key for the given provider, or raise HTTP 400."""
+    """Return the user's decrypted API key for the given provider, or raise HTTP 400.
+
+    For keyless providers (ollama, huggingface, vllm, lmstudio) an empty string
+    is returned instead of raising — they don't need an API key.
+    """
+    from .llm_factory import KEYLESS_PROVIDERS
+
+    # Keyless providers don't need a key at all
+    if provider in KEYLESS_PROVIDERS:
+        return ""
+
     key = get_user_api_key(user_id, provider, db)
     if not key:
         from auth.service import PROVIDER_DISPLAY_NAMES
@@ -193,7 +203,6 @@ async def stream_chat(
                     image_files=image_files,
                     use_multi_agent=chat_request.use_multi_agent or False,
                 ):
-                    logger.debug(f"Received chunk type: {chunk['type']}")
                     if chunk["type"] == "content":
                         assistant_response += chunk["content"]
 
@@ -893,7 +902,7 @@ class BatchEvaluateRequest(BaseModel):
     model: Optional[str] = Field(None, description="Model to use for evaluation")
 
 
-@router.post("/evaluate")
+@router.post("/evaluate", deprecated=True)
 @limiter.limit("10/minute")
 async def evaluate_rag(
     req: EvaluateRequest,

@@ -62,6 +62,11 @@ export const adminApi = {
   getAuditLogs: (params = {}) => api.get("/admin/audit-logs", { params }),
   getAuditSummary: (days = 30) => api.get(`/admin/audit-logs/summary?days=${days}`),
   getApiKeyAnalytics: (days = 30) => api.get(`/admin/api-key-analytics?days=${days}`),
+  // AI Model management
+  listModels: () => api.get("/admin/models"),
+  updateModelStatus: (modelId, isActive) => api.patch(`/admin/models/${modelId}/status`, { is_active: isActive }),
+  updateModel: (modelId, data) => api.patch(`/admin/models/${modelId}`, data),
+  createModel: (data) => api.post("/admin/models", data),
 };
 
 export default api;

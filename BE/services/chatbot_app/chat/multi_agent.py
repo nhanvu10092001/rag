@@ -10,8 +10,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.prebuilt import create_react_agent
 from logs import logger
 
-from .agent import _create_llm
-from rag_config import llm_utils_rag_config
+from .llm_factory import create_llm
 
 from llm_utils_subagent import SubagentRegistry, prompts
 
@@ -65,9 +64,7 @@ class MultiAgentWorkflow:
         image_files: dict = None,
     ) -> AsyncGenerator[Dict[str, Any], None]:
 
-        llm_config = llm_utils_rag_config.get("llm", {})
-        openai_config = llm_config.get("openai", {})
-        temperature = openai_config.get("temperature", 0.7)
+        temperature = 0.7
 
         # ── 1. Build subagents via Registry ──────────────────────────────
         registry = SubagentRegistry()
@@ -83,7 +80,7 @@ class MultiAgentWorkflow:
             name="planner_agent",
             description="Create a step-by-step execution plan. Input: the user's query.",
             system_prompt=planner_prompt,
-            llm=_create_llm(provider, model_name, api_key, temperature=0.4),
+            llm=create_llm(provider, model_name, api_key, temperature=0.4),
         )
 
         # Executor — ReAct with tools (RAG, web search, vision, etc.)
@@ -98,7 +95,7 @@ class MultiAgentWorkflow:
                 "Input: the plan to follow, and optionally reviewer feedback."
             ),
             system_prompt=executor_prompt,
-            llm=_create_llm(provider, model_name, api_key, temperature=temperature),
+            llm=create_llm(provider, model_name, api_key, temperature=temperature),
             tools=tools or [],
         )
 
@@ -107,11 +104,11 @@ class MultiAgentWorkflow:
             name="reviewer_agent",
             description="Review a response against the plan. Input: the plan and the answer.",
             system_prompt=REVIEWER_SYSTEM_PROMPT,
-            llm=_create_llm(provider, model_name, api_key, temperature=0.3),
+            llm=create_llm(provider, model_name, api_key, temperature=0.3),
         )
 
         # ── 2. Create Coordinator ────────────────────────────────────────
-        main_llm = _create_llm(provider, model_name, api_key, temperature=0.2)
+        main_llm = create_llm(provider, model_name, api_key, temperature=0.2)
         coordinator_agent = create_react_agent(
             main_llm,
             tools=registry.as_tools(),

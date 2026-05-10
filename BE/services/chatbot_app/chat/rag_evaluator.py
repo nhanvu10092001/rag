@@ -77,7 +77,7 @@ async def evaluate_rag_response(
 
     Returns evaluation scores for relevance, faithfulness, and answer quality.
     """
-    from .agent import _create_llm
+    from .llm_factory import create_llm
 
     eval_input = f"""## Question
 {question}
@@ -95,7 +95,7 @@ async def evaluate_rag_response(
         eval_input += "\n## Retrieved Contexts\n(No contexts provided — evaluate answer quality and general faithfulness only)\n"
 
     try:
-        evaluator = _create_llm(
+        evaluator = create_llm(
             provider=provider,
             model_id=model_name,
             api_key=api_key,

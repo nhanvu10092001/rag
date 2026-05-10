@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from models.ai_model import AIModel
 from models.user_api_key import UserApiKey
 
-# Providers that do NOT require an API key (e.g. local Ollama)
-KEYLESS_PROVIDERS = {"ollama"}
+# Providers that do NOT require an API key (local / self-hosted)
+KEYLESS_PROVIDERS = {"ollama", "huggingface", "vllm", "lmstudio"}
 
 
 def list_all_models(db: Session, chat_only: bool = True) -> List[dict]:

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.exceptions import HTTPException
 
 # Chatbot app routers
-from services.chatbot_app.auto_quotation.router import router as auto_quotation_router
+# from services.chatbot_app.auto_quotation.router import router as auto_quotation_router
 from services.chatbot_app.file_upload.router import router as file_upload_router
 from services.chatbot_app.webhook.router import router as chatbot_webhook_router
 from services.chatbot_app.chat.router import router as chat_router
@@ -102,7 +102,7 @@ app.include_router(team_router)
 
 
 # ==================== Chatbot App Routes ====================
-app.include_router(auto_quotation_router)
+# app.include_router(auto_quotation_router)
 app.include_router(file_upload_router)
 app.include_router(chatbot_webhook_router)
 app.include_router(chat_router)

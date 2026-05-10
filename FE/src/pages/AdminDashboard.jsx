@@ -4,7 +4,8 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper,
   Button, IconButton, Tooltip, Skeleton, Alert, Tabs, Tab,
   MenuItem, Select, FormControl, InputLabel, CircularProgress,
-  Dialog, DialogTitle, DialogContent, DialogActions,
+  Dialog, DialogTitle, DialogContent, DialogActions, Switch, TextField,
+  FormControlLabel, Checkbox,
 } from "@mui/material";
 import PeopleIcon from "@mui/icons-material/People";
 import ForumIcon from "@mui/icons-material/Forum";
@@ -15,6 +16,11 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import SecurityIcon from "@mui/icons-material/Security";
+import MemoryIcon from "@mui/icons-material/Memory";
+import CloudIcon from "@mui/icons-material/Cloud";
+import ComputerIcon from "@mui/icons-material/Computer";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import AddIcon from "@mui/icons-material/Add";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid,
   Tooltip as RTooltip, BarChart, Bar, PieChart, Pie, Cell, Legend,
@@ -114,6 +120,7 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [apiKeyStats, setApiKeyStats] = useState([]);
+  const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -121,6 +128,14 @@ export default function AdminDashboard() {
   const [editUser, setEditUser] = useState(null);
   const [roleOpen, setRoleOpen] = useState(false);
   const [newRole, setNewRole] = useState("user");
+
+  // Add Model dialog
+  const [addModelOpen, setAddModelOpen] = useState(false);
+  const [newModel, setNewModel] = useState({
+    model_id: "", name: "", provider: "openai", description: "",
+    is_chat: true, is_vision: false, context_window: 4096, sort_order: 0,
+  });
+  const [addModelError, setAddModelError] = useState("");
 
   const fetchData = useCallback(async () => {
     setLoading(true); setError("");
@@ -140,6 +155,9 @@ export default function AdminDashboard() {
       } else if (tab === 3) {
         const r = await adminApi.getApiKeyAnalytics();
         setApiKeyStats(r.data.by_provider || []);
+      } else if (tab === 4) {
+        const r = await adminApi.listModels();
+        setModels(r.data.models || []);
       }
     } catch (e) {
       setError(e.response?.data?.detail || "Failed to load data");
@@ -155,6 +173,28 @@ export default function AdminDashboard() {
   const handleToggle = async (id, cur) => {
     if (!confirm(`${cur ? "Deactivate" : "Activate"} this user?`)) return;
     try { await adminApi.updateUserStatus(id, !cur); fetchData(); } catch {}
+  };
+
+  const handleModelToggle = async (modelId, currentActive) => {
+    try {
+      await adminApi.updateModelStatus(modelId, !currentActive);
+      setModels(prev => prev.map(m => m.model_id === modelId ? { ...m, is_active: !currentActive } : m));
+    } catch { alert("Failed to update model status"); }
+  };
+
+  const handleAddModel = async () => {
+    setAddModelError("");
+    if (!newModel.model_id.trim() || !newModel.name.trim()) {
+      setAddModelError("Model ID and Name are required"); return;
+    }
+    try {
+      const r = await adminApi.createModel(newModel);
+      setModels(prev => [...prev, r.data.model]);
+      setAddModelOpen(false);
+      setNewModel({ model_id: "", name: "", provider: "openai", description: "", is_chat: true, is_vision: false, context_window: 4096, sort_order: 0 });
+    } catch (e) {
+      setAddModelError(e.response?.data?.detail || "Failed to create model");
+    }
   };
 
   // Access gate
@@ -201,6 +241,7 @@ export default function AdminDashboard() {
           <Tab label="Users & Access" />
           <Tab label="Audit Logs" />
           <Tab label="API Keys Analytics" />
+          <Tab icon={<MemoryIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="AI Models" />
         </Tabs>
       </Box>
 
@@ -500,6 +541,136 @@ export default function AdminDashboard() {
               </Table>
             </TableContainer>
           )}
+
+          {/* ═══ TAB 4: AI MODELS ═══════════════════════════════════════════ */}
+          {tab === 4 && (
+            <>
+              {/* Add Model Button */}
+              <Box display="flex" justifyContent="flex-end" mb={2}>
+                <Button variant="contained" startIcon={<AddIcon />}
+                  onClick={() => setAddModelOpen(true)}
+                  sx={{ borderRadius: 2.5, textTransform: "none", fontWeight: 600,
+                    background: G.indigo, boxShadow: S.indigo }}>
+                  Add Model
+                </Button>
+              </Box>
+              {(() => {
+                const grouped = {};
+                models.forEach(m => {
+                  if (!grouped[m.provider]) grouped[m.provider] = [];
+                  grouped[m.provider].push(m);
+                });
+                const PROVIDER_META = {
+                  openai: { label: "OpenAI", color: "#10a37f", category: "Cloud" },
+                  google: { label: "Google Gemini", color: "#4285F4", category: "Cloud" },
+                  anthropic: { label: "Anthropic Claude", color: "#d4a574", category: "Cloud" },
+                  qwen: { label: "Alibaba Qwen", color: "#FF6A00", category: "Cloud" },
+                  ollama: { label: "Ollama", color: "#ffffff", category: "Local" },
+                  huggingface: { label: "HuggingFace TGI", color: "#FFD21E", category: "Local" },
+                  vllm: { label: "vLLM", color: "#7C3AED", category: "Local" },
+                  lmstudio: { label: "LM Studio", color: "#22D3EE", category: "Local" },
+                  custom: { label: "Custom", color: "#94A3B8", category: "Cloud" },
+                };
+                const providerOrder = ["openai", "google", "anthropic", "qwen", "ollama", "huggingface", "vllm", "lmstudio", "custom"];
+                const sortedProviders = Object.keys(grouped).sort(
+                  (a, b) => (providerOrder.indexOf(a) === -1 ? 99 : providerOrder.indexOf(a))
+                         - (providerOrder.indexOf(b) === -1 ? 99 : providerOrder.indexOf(b))
+                );
+
+                return sortedProviders.map(provider => {
+                  const meta = PROVIDER_META[provider] || { label: provider, color: "#94A3B8", category: "Other" };
+                  const provModels = grouped[provider];
+                  const activeCount = provModels.filter(m => m.is_active).length;
+
+                  return (
+                    <Card key={provider} sx={{ mb: 3, overflow: "visible" }}>
+                      <Box mx={2} mt={-3} py={2} px={3} borderRadius={3} display="flex" alignItems="center" justifyContent="space-between"
+                        sx={{ background: meta.category === "Local"
+                          ? "linear-gradient(135deg, #1E293B, #334155)"
+                          : G.indigo,
+                          boxShadow: "0 10px 20px -5px rgba(0,0,0,.2)" }}>
+                        <Box display="flex" alignItems="center" gap={1.5}>
+                          {meta.category === "Local"
+                            ? <ComputerIcon sx={{ color: "#fff", fontSize: 22 }} />
+                            : <CloudIcon sx={{ color: "#fff", fontSize: 22 }} />}
+                          <Typography variant="h6" color="#fff" fontWeight="bold">{meta.label}</Typography>
+                          <Chip label={meta.category} size="small"
+                            sx={{ ml: 1, bgcolor: "rgba(255,255,255,.15)", color: "#fff", fontWeight: 600, fontSize: 11 }} />
+                        </Box>
+                        <Typography variant="body2" color="rgba(255,255,255,.75)">
+                          {activeCount}/{provModels.length} active
+                        </Typography>
+                      </Box>
+
+                      <Box pt={2} px={0}>
+                        <Table size="small">
+                          <TableHead>
+                            <TableRow>
+                              {["Active", "Model ID", "Display Name", "Vision", "Context", "Description"].map(h => (
+                                <TableCell key={h} sx={{ fontWeight: 700, color: "text.secondary", fontSize: 11,
+                                  textTransform: "uppercase", letterSpacing: .5, borderBottom: "none", py: 1.5, px: 2 }}>{h}</TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {provModels.map(m => (
+                              <TableRow key={m.model_id} hover sx={{ opacity: m.is_active ? 1 : 0.5, transition: "opacity .2s" }}>
+                                <TableCell sx={{ py: 1, px: 2 }}>
+                                  <Switch
+                                    checked={m.is_active}
+                                    onChange={() => handleModelToggle(m.model_id, m.is_active)}
+                                    size="small"
+                                    color="success"
+                                  />
+                                </TableCell>
+                                <TableCell sx={{ py: 1, px: 2 }}>
+                                  <Typography variant="body2" fontWeight={600}
+                                    sx={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}>
+                                    {m.model_id}
+                                  </Typography>
+                                </TableCell>
+                                <TableCell sx={{ py: 1, px: 2 }}>
+                                  <Typography variant="body2">{m.name}</Typography>
+                                </TableCell>
+                                <TableCell sx={{ py: 1, px: 2 }}>
+                                  {m.is_vision && (
+                                    <Chip icon={<VisibilityIcon sx={{ fontSize: 14 }} />}
+                                      label="Vision" size="small" variant="outlined" color="info"
+                                      sx={{ fontSize: 11 }} />
+                                  )}
+                                </TableCell>
+                                <TableCell sx={{ py: 1, px: 2 }}>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {m.context_window >= 1000000
+                                      ? `${(m.context_window / 1000000).toFixed(0)}M`
+                                      : m.context_window >= 1000
+                                        ? `${(m.context_window / 1000).toFixed(0)}K`
+                                        : m.context_window}
+                                  </Typography>
+                                </TableCell>
+                                <TableCell sx={{ py: 1, px: 2, maxWidth: 280 }}>
+                                  <Typography variant="caption" color="text.secondary" noWrap>
+                                    {m.description || "—"}
+                                  </Typography>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </Box>
+                    </Card>
+                  );
+                });
+              })()}
+
+              {models.length === 0 && (
+                <Box textAlign="center" py={5}>
+                  <MemoryIcon sx={{ fontSize: 48, color: "text.secondary", mb: 1 }} />
+                  <Typography color="text.secondary">No models found</Typography>
+                </Box>
+              )}
+            </>
+          )}
         </>
       )}
 
@@ -520,6 +691,50 @@ export default function AdminDashboard() {
         <DialogActions>
           <Button onClick={() => setRoleOpen(false)}>Cancel</Button>
           <Button onClick={handleRoleChange} variant="contained">Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Add Model Dialog */}
+      <Dialog open={addModelOpen} onClose={() => setAddModelOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Add New AI Model</DialogTitle>
+        <DialogContent sx={{ pt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
+          {addModelError && <Alert severity="error" sx={{ borderRadius: 2 }}>{addModelError}</Alert>}
+          <TextField label="Model ID" required size="small" placeholder="e.g. gpt-4o-mini"
+            value={newModel.model_id} onChange={e => setNewModel(p => ({ ...p, model_id: e.target.value }))} sx={{ mt: 1 }} />
+          <TextField label="Display Name" required size="small" placeholder="e.g. GPT-4o Mini"
+            value={newModel.name} onChange={e => setNewModel(p => ({ ...p, name: e.target.value }))} />
+          <FormControl size="small">
+            <InputLabel>Provider</InputLabel>
+            <Select value={newModel.provider} label="Provider"
+              onChange={e => setNewModel(p => ({ ...p, provider: e.target.value }))}>
+              <MenuItem value="openai">OpenAI</MenuItem>
+              <MenuItem value="google">Google Gemini</MenuItem>
+              <MenuItem value="anthropic">Anthropic Claude</MenuItem>
+              <MenuItem value="qwen">Alibaba Qwen</MenuItem>
+              <MenuItem value="ollama">Ollama (Local)</MenuItem>
+              <MenuItem value="huggingface">HuggingFace TGI</MenuItem>
+              <MenuItem value="vllm">vLLM</MenuItem>
+              <MenuItem value="lmstudio">LM Studio</MenuItem>
+              <MenuItem value="custom">Custom</MenuItem>
+            </Select>
+          </FormControl>
+          <TextField label="Description" size="small" multiline rows={2}
+            value={newModel.description} onChange={e => setNewModel(p => ({ ...p, description: e.target.value }))} />
+          <TextField label="Context Window" size="small" type="number"
+            value={newModel.context_window} onChange={e => setNewModel(p => ({ ...p, context_window: parseInt(e.target.value) || 4096 }))} />
+          <Box display="flex" gap={3}>
+            <FormControlLabel control={
+              <Checkbox checked={newModel.is_chat} onChange={e => setNewModel(p => ({ ...p, is_chat: e.target.checked }))} size="small" />
+            } label="Chat" />
+            <FormControlLabel control={
+              <Checkbox checked={newModel.is_vision} onChange={e => setNewModel(p => ({ ...p, is_vision: e.target.checked }))} size="small" />
+            } label="Vision" />
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAddModelOpen(false)}>Cancel</Button>
+          <Button onClick={handleAddModel} variant="contained"
+            sx={{ borderRadius: 2, textTransform: "none", background: G.indigo }}>Create Model</Button>
         </DialogActions>
       </Dialog>
     </Box>
