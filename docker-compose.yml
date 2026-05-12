@@ -1,6 +1,7 @@
 version: '3.8'
 
 services:
+  # --- Infrastructure ---
   db:
     image: pgvector/pgvector:pg17
     container_name: _db
@@ -18,6 +19,12 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+
   redis:
     image: redis:7-alpine
     container_name: _redis
@@ -31,12 +38,13 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
   minio:
     image: minio/minio:latest
     container_name: _minio
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_USER: ${FS_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${FS_SECRET_KEY:-minioadmin}
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -49,6 +57,7 @@ services:
       timeout: 20s
       retries: 3
     restart: unless-stopped
+
   createbuckets:
     image: minio/mc
     container_name: _minio_setup
@@ -56,7 +65,7 @@ services:
       - minio
     entrypoint: >
       /bin/sh -c "
-      /usr/bin/mc config host add myminio http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin};
+      /usr/bin/mc config host add myminio http://minio:9000 ${FS_ACCESS_KEY:-minioadmin} ${FS_SECRET_KEY:-minioadmin};
       /usr/bin/mc mb myminio/fs-bucket --ignore-existing;
       /usr/bin/mc anonymous set public myminio/fs-bucket;
       exit 0;
@@ -68,9 +77,8 @@ services:
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
-    ports:
-      - "2181:2181"
     restart: unless-stopped
+
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: _kafka
@@ -87,6 +95,8 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
     restart: unless-stopped
+
+  # --- Core Applications ---
   backend:
     build:
       context: .
@@ -102,14 +112,30 @@ services:
       minio:
         condition: service_started
     env_file:
-      - .env.docker
-    ports:
-      - "8000:8000"
+      - BE/.env
     volumes:
       - ./BE:/app/BE
       - ./RAG_package:/app/RAG_package
     command: >
       bash -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    deploy:
+      mode: replicated
+      replicas: 3
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
 
   frontend:
     build:
@@ -123,8 +149,155 @@ services:
     volumes:
       - ./FE:/app/FE
       - /app/FE/node_modules
+    deploy:
+      mode: replicated
+      replicas: 2
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # --- Consumers ---
+  consumer_auto_quotation:
+    build:
+      context: .
+      dockerfile: consumers/auto_quotation_consumers/DockerFile
+    container_name: _consumer_auto_quotation
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  consumer_chat_app_file_upload:
+    build:
+      context: .
+      dockerfile: consumers/chat_app_file_upload_consumers/DockerFile
+    container_name: _consumer_chat_app_file_upload
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  consumer_file_upload:
+    build:
+      context: .
+      dockerfile: consumers/file_upload_consumers/DockerFile
+    container_name: _consumer_file_upload
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  consumer_image_blur:
+    build:
+      context: .
+      dockerfile: consumers/image_blur_consumers/DockerFile
+    container_name: _consumer_image_blur
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - minio
+    restart: unless-stopped
+
+  consumer_img_upload:
+    build:
+      context: .
+      dockerfile: consumers/img_upload_consumers/DockerFile
+    container_name: _consumer_img_upload
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  consumer_ocr_dl:
+    build:
+      context: .
+      dockerfile: consumers/ocr_consumers/DL.DockerFile
+    container_name: _consumer_ocr_dl
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  consumer_ocr_ri:
+    build:
+      context: .
+      dockerfile: consumers/ocr_consumers/RI.DockerFile
+    container_name: _consumer_ocr_ri
+    env_file:
+      - BE/.env
+    depends_on:
+      - kafka
+      - db
+      - redis
+    restart: unless-stopped
+
+  # --- Monitoring ---
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: -prometheus
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: -grafana
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  loki:
+    image: grafana/loki:latest
+    container_name: -loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki_data:/loki
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: -promtail
+    volumes:
+      - /var/log:/var/log
+      - ./infra/promtail/promtail-config.yaml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
 
 volumes:
   pgdata:
   redisdata:
   miniodata:
+  prometheus_data:
+  grafana_data:
+  loki_data:

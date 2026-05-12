@@ -14,7 +14,7 @@ from elasticsearch import Elasticsearch
 import json
 from motor.motor_asyncio import AsyncIOMotorClient
 from const import (
-    BOOTSTRAP_SERVERS,
+    MQ_BROKER_URL,
     FS_ACCESS_KEY,
     FS_ENDPOINT,
     FS_SECRET_KEY,
@@ -162,5 +162,5 @@ def read_excel_to_text(file_path: str, start_row: int = 4) -> List[str]:
 
 
 if __name__ == "__main__":
-    consumer = FileUploadConsumer(BOOTSTRAP_SERVERS, FILE_UPLOAD_CONSUMER_QUEUE)
+    consumer = FileUploadConsumer(MQ_BROKER_URL, FILE_UPLOAD_CONSUMER_QUEUE)
     consumer.start()

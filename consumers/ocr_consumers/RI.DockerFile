@@ -10,8 +10,8 @@ RUN apt-get update && apt-get install -y \
     mv mc /usr/local/bin/
 
 # Copy the source code for the Python package to the container
-ADD ./src/consumers/ocr_consumers /ocr_consumers
-ADD ./src/utils_packages/mq_packages /mq_packages
+ADD ./consumers/ocr_consumers /ocr_consumers
+ADD ./mq_packages /mq_packages
 RUN pip install -e mq_packages
 
 WORKDIR /ocr_consumers
