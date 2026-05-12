@@ -2,7 +2,8 @@ import axios from "axios";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-const api = axios.create({ baseURL: API_BASE });
+// ENT-3: Use versioned API endpoint
+const api = axios.create({ baseURL: `${API_BASE}/api/v1` });
 
 // Attach JWT token to every request
 api.interceptors.request.use((config) => {

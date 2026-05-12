@@ -1,0 +1,125 @@
+import json
+import os
+import traceback
+import requests
+# from dotenv import load_dotenv
+
+# load_dotenv()
+from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.postgres.shallow import AsyncShallowPostgresSaver
+from langgraph.prebuilt import create_react_agent
+from mq import AbstractConsumer
+from mq import create_consumer
+from const import (
+    MQ_BROKER_URL,
+    AUTO_QUOTATION_CONSUMER_QUEUE,
+    MCP_SEVER_URL,
+    DATA_BASE_URL,
+    MQ_TYPE
+)
+from logs import logger
+
+
+class AutoQuotationConsumer(AbstractConsumer):
+    def __init__(self, mq_broker_url, queue_name):
+        self.mq_broker_url = mq_broker_url
+        self.queue_name = queue_name
+        self.consumer = create_consumer(mq_type=MQ_TYPE, mq_broker_url=mq_broker_url, queue_name=self.queue_name)
+        super().__init__(self.consumer)
+
+    async def start(self, **kwargs):
+        """Start consuming messages from the queue and process them."""
+        try:
+            while True:
+                message = self.consumer.get_message()
+                if message is None:
+                    continue
+                try:
+                    print("Receive a message from Kafka:", message)
+                    await self._process(message, **kwargs)
+                    print("Done processing message")
+                except Exception as e:
+                    print(f"Consumer error: {traceback.format_exc()}")
+                finally:
+                    self.consumer.commit()
+        except Exception as e:
+            print(f"Consumer interrupted: {e}")
+        finally:
+            self.consumer.close()
+
+    @classmethod
+    async def create(cls, bootstrap_servers, queue_name):
+        self = cls(bootstrap_servers, queue_name)
+        await self.init_consumer()
+        return self
+
+    async def init_consumer(self):
+        try:
+            self._mcp_client = MultiServerMCPClient(
+                {
+                    "create_estimation_file": {
+                        "url": MCP_SEVER_URL,
+                        "transport": "sse",
+                    }
+                }
+            )
+            logger.info(f"Connected to MCP server at {MCP_SEVER_URL}")
+            tools = await self._mcp_client.get_tools()
+            logger.info(f"Got tools from MCP server: {tools}")
+        except Exception as E:
+            logger.error(f"Error when get tools from MCP sever at {MCP_SEVER_URL} with error: {E}")
+            self._mcp_client = None
+            tools=[]
+        llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+        self.checkpointer = AsyncShallowPostgresSaver.from_conn_string(DATA_BASE_URL)
+        self.memory = await self.checkpointer.__aenter__()
+        await self.memory.setup()
+
+        self.agent = create_react_agent(
+            model=llm,
+            tools=tools,
+            prompt="""Your name is BobyBeull. You work for an IT company, where your main role is Assistance Engineer.
+            Your task is answering questions and providing information about the company's services, products, and policies. You are also responsible for creating estimation files based on user requests.
+            You will receive a request to create an estimation file. The request will contain the necessary information to generate the file, such as the type of service, product details, and any specific requirements from the user. Your job is to process this request and create an estimation file in Excel format. After creating the file, provide the URL to the user and instruct them to access it via the /get_estimation_file API: :8001/get_estimation_file?url=<url>.""",
+            checkpointer=self.memory,
+        )
+
+    async def _process(self, message, **kwargs):
+        data = json.loads(message.value.decode("utf-8"))
+        webhook = data.get("webhook_url", None)
+        input_message = data["message"]
+        config = data["config"]
+        request_id = data["request_id"]
+        logger.info(f"Config {config} Received message with request_id: {request_id}")
+        try:
+            # Get LLM result
+            logger.info(f"Input message: {input_message}")
+            llm_response = await self.agent.ainvoke(
+                input={"messages": input_message}, config=config
+            )
+            logger.info(f"LLM response: {llm_response}")
+            response = requests.post(
+                webhook,
+                json={
+                    "request_id": request_id,
+                    "result": llm_response["messages"][-1].content,
+                },
+            )
+            logger.info(f"Sent response to webhook with ID: {request_id}")
+        except Exception as e:
+            logger.error(f"Error processing message: {e}")
+
+
+async def main():
+    logger.info("Consumer starting...")
+    consumer = await AutoQuotationConsumer.create(
+        MQ_BROKER_URL, AUTO_QUOTATION_CONSUMER_QUEUE
+    )
+    await consumer.start()
+
+
+if __name__ == "__main__":
+    import asyncio
+
+    asyncio.run(main())

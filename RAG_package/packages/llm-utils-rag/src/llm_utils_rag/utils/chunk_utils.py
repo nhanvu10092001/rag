@@ -425,21 +425,26 @@ class SemanticChunkerCustom(LangChainSemanticChunker):
         # Truncate text more aggressively for speed (keep first 300 characters)
         text_sample = text[:300] if len(text) > 300 else text
 
-        # Create structured LLM with the schema
-        structured_llm = self.llm.with_structured_output(CategoryDetectionResult)
+        try:
+            # Create structured LLM with the schema
+            structured_llm = self.llm.with_structured_output(CategoryDetectionResult)
 
-        # Simplified, shorter prompt for faster processing
-        prompt = f"""Categorize this text quickly:
+            # Simplified, shorter prompt for faster processing
+            prompt = f"""Categorize this text quickly:
 
 {text_sample}
 
 Choose: technical, business, scientific, legal, medical, educational, or general.
 Return category and confidence only."""
 
-        try:
             result = structured_llm.invoke(prompt)
             return result.category.value
+        except NotImplementedError:
+            # For models like OllamaLLM that don't support with_structured_output
+            return "general"
         except Exception as e:
-            raise Exception(f"LLM category detection failed: {e}")
+            import logging
+            logging.getLogger(__name__).warning(f"LLM category detection failed: {e}. Falling back to 'general'.")
+            return "general"
 
 

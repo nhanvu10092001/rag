@@ -11,7 +11,19 @@ from fastapi.exceptions import HTTPException
 from services.chatbot_app.file_upload.router import router as file_upload_router
 from services.chatbot_app.webhook.router import router as chatbot_webhook_router
 from services.chatbot_app.chat.router import router as chat_router
+from services.chatbot_app.chat.template_router import router as template_router
+from services.chatbot_app.chat.persona_router import router as persona_router
+from services.chatbot_app.chat.share_router import router as share_router
+from services.chatbot_app.chat.branch_router import router as branch_router
+from services.chatbot_app.chat.ws_router import router as ws_router
 from services.chatbot_app.chat.agent import chat_agent
+from services.chatbot_app.chat.compare_router import router as compare_router
+
+# Notification, Webhook, Reindex & GDPR routers
+from services.notification_router import router as notification_router
+from services.webhook_router import router as webhook_router
+from services.reindex_router import router as reindex_router
+from services.gdpr_router import router as gdpr_router
 
 # Image app routers
 from services.image_app.img_upload.router import router as upload_router
@@ -94,24 +106,82 @@ from middleware.rate_limit import limiter
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+# ==================== ENT-3: API Versioning ====================
+# All routes are mounted under /api/v1/ as the canonical path.
+# Old non-prefixed routes are also kept for backward compatibility with
+# a deprecation header so existing clients continue to work.
+
+API_V1_PREFIX = "/api/v1"
+
+# --- Versioned routes (canonical) ---
+app.include_router(auth_router, prefix=API_V1_PREFIX)
+app.include_router(admin_router, prefix=API_V1_PREFIX)
+app.include_router(team_router, prefix=API_V1_PREFIX)
+
+# Chatbot App
+app.include_router(file_upload_router, prefix=API_V1_PREFIX)
+app.include_router(chatbot_webhook_router, prefix=API_V1_PREFIX)
+app.include_router(chat_router, prefix=API_V1_PREFIX)
+app.include_router(template_router, prefix=API_V1_PREFIX)
+app.include_router(persona_router, prefix=API_V1_PREFIX)
+app.include_router(share_router, prefix=API_V1_PREFIX)
+app.include_router(branch_router, prefix=API_V1_PREFIX)
+app.include_router(ws_router, prefix=API_V1_PREFIX)
+app.include_router(compare_router, prefix=API_V1_PREFIX)
+app.include_router(notification_router, prefix=API_V1_PREFIX)
+app.include_router(webhook_router, prefix=API_V1_PREFIX)
+app.include_router(reindex_router, prefix=API_V1_PREFIX)
+app.include_router(gdpr_router, prefix=API_V1_PREFIX)
+
+# Image App
+app.include_router(upload_router, prefix=API_V1_PREFIX)
+app.include_router(blur_router, prefix=API_V1_PREFIX)
+app.include_router(ocr_router, prefix=API_V1_PREFIX)
+app.include_router(image_webhook_router, prefix=API_V1_PREFIX)
+
+# --- Legacy routes (backward compat, no prefix) ---
+# These keep working but get a deprecation header via middleware below.
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(team_router)
-
-
-
-
-# ==================== Chatbot App Routes ====================
-# app.include_router(auto_quotation_router)
 app.include_router(file_upload_router)
 app.include_router(chatbot_webhook_router)
 app.include_router(chat_router)
-
-# ==================== Image App Routes ====================
+app.include_router(template_router)
+app.include_router(persona_router)
+app.include_router(share_router)
+app.include_router(branch_router)
+app.include_router(ws_router)
+app.include_router(compare_router)
+app.include_router(notification_router)
+app.include_router(webhook_router)
+app.include_router(reindex_router)
+app.include_router(gdpr_router)
 app.include_router(upload_router)
 app.include_router(blur_router)
 app.include_router(ocr_router)
 app.include_router(image_webhook_router)
+
+
+# ENT-3: Deprecation header middleware for non-versioned routes
+from starlette.middleware.base import BaseHTTPMiddleware
+
+class APIVersionDeprecationMiddleware(BaseHTTPMiddleware):
+    """Add deprecation warning headers to requests using non-versioned API paths."""
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if not path.startswith("/api/v1/") and not path.startswith(("/docs", "/redoc", "/openapi", "/health", "/metrics")):
+            response.headers["Deprecation"] = "true"
+            response.headers["Sunset"] = "2026-12-01"
+            response.headers["X-API-Version"] = "legacy"
+            response.headers["Link"] = f'</api/v1{path}>; rel="successor-version"'
+        else:
+            response.headers["X-API-Version"] = "v1"
+        return response
+
+app.add_middleware(APIVersionDeprecationMiddleware)
+
 
 
 

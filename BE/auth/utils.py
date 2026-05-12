@@ -61,3 +61,25 @@ def get_user_from_token(token: str, db: Session) -> Account:
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
     return user
+
+
+def get_user_from_token_str(token: str, db: Session) -> Account:
+    """Like get_user_from_token but raises ValueError instead of HTTPException.
+
+    Used for WebSocket auth where we can't return HTTP error responses.
+    """
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise ValueError("Invalid token: no subject")
+    except JWTError as e:
+        raise ValueError(f"Invalid token: {e}")
+
+    user = db.query(Account).filter(Account.username == username).first()
+    if user is None:
+        raise ValueError("User not found")
+    if not user.is_active:
+        raise ValueError("Inactive user")
+    return user
+

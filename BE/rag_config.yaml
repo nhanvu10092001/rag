@@ -4,29 +4,29 @@ vector_store:
   qdrant:
     host: "localhost"
     port: 6333
-    api_key: "${QDRANT_API_KEY}"  # Loaded from .env
+    api_key: "your-qdrant-api-key"
   pgvector:
-    host: "${PGVECTOR_HOST}"  # Loaded from .env
+    host: "localhost"
     port: 5432
-    user: "${PGVECTOR_USER}"  # Loaded from .env
-    password: "${PGVECTOR_PASSWORD}"  # Loaded from .env
-    database: "${PGVECTOR_DATABASE}"  # Loaded from .env
+    user: "postgres"
+    password: "postgres"
+    database: ""
 llm:
-  provider: "openai" # Options: "ollama", "openai" - Default: ollama
+  provider: "ollama" # Options: "ollama", "openai" - Default: ollama
   ollama:
     model: "qwen3:4b" # Default model
-    base_url: "http://:11434"
+    base_url: "http://localhost:11434"
     temperature: 0.7
   openai:
     model: "gpt-4o-mini"
     temperature: 0.7
-    openai_api_key: "${OPENAI_API_KEY}"  # Loaded from .env
+    openai_api_key: "sk-proj-your-key-here"
 
 embeddings:
-  provider: "openai" # Options: "ollama", "openai"
+  provider: "ollama" # Options: "ollama", "openai"
   ollama:
     model: "nomic-embed-text"
-    base_url: "http://:11434"
+    base_url: "http://localhost:11434"
     indexing_batch_size: 10
   openai:
     model: "text-embedding-3-small"

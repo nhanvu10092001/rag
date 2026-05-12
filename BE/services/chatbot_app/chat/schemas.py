@@ -55,6 +55,7 @@ class ChatMessageHistory(BaseModel):
     content: str
     created_at: datetime
     metadata: Optional[Dict[str, Any]] = None
+    feedback: Optional[Dict[str, Any]] = None  # RT-5: {rating, feedback_text} if exists
 
 
 class MessageSearchResponse(BaseModel):
@@ -64,3 +65,18 @@ class MessageSearchResponse(BaseModel):
     role: str
     content: str
     created_at: datetime
+
+
+# ── RT-5: Chat Feedback Schemas ──────────────────────────────────────────────
+
+class FeedbackRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5, description="1 = thumbs down, 5 = thumbs up")
+    feedback_text: Optional[str] = Field(None, max_length=2000, description="Optional written feedback")
+
+class FeedbackResponse(BaseModel):
+    id: int
+    message_id: int
+    rating: int
+    feedback_text: Optional[str] = None
+    created_at: datetime
+

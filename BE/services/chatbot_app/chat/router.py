@@ -12,9 +12,11 @@ from .schemas import (
     ThreadResponse,
     ChatMessageHistory,
     MessageSearchResponse,
+    FeedbackRequest,
+    FeedbackResponse,
 )
 from .agent import chat_agent
-from .models import ThreadFile
+from .models import ThreadFile, MessageFeedback, ChatMessage
 from .thread_manager import thread_manager
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
@@ -24,17 +26,37 @@ from misc import s3_client
 from const import FS_BUCKET, S3_FILE_ROOT_PATH
 from logs import logger
 
+import copy
 import json
 import uuid
 import os
 from typing import AsyncGenerator, List
 
+from llm_utils_rag import RAGPlugin
+from rag_config import llm_utils_rag_config
 
 from middleware.rate_limit import limiter
 from services.usage_service import log_usage
 from services.audit_service import log_action as audit_log
 
 router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])
+
+def _make_rag_plugin_for_indexing(api_key: str) -> RAGPlugin:
+    """Create a RAGPlugin with the user's API key injected into config.
+
+    Reads the shared rag_config and deep-copies it so per-request keys
+    don't leak across users.
+    """
+    config = copy.deepcopy(llm_utils_rag_config)
+
+    # Inject user API key into LLM and embeddings sections when provider is cloud
+    if config.get("llm", {}).get("provider") == "openai":
+        config.setdefault("llm", {}).setdefault("openai", {})["openai_api_key"] = api_key
+    if config.get("embeddings", {}).get("provider") == "openai":
+        config.setdefault("embeddings", {}).setdefault("openai", {})["openai_api_key"] = api_key
+
+    return RAGPlugin(config)
+
 
 ALLOWED_FILE_TYPES = {
     "application/pdf",
@@ -188,6 +210,14 @@ async def stream_chat(
                     },
                     "run_name": f"chat_{thread_id}",
                 }
+
+                # RT-3: Emit typing indicator immediately
+                typing_start = StreamChunk(
+                    type="typing_start",
+                    content="",
+                    thread_id=thread_id,
+                )
+                yield f"data: {typing_start.model_dump_json()}\n\n"
 
                 async for chunk in chat_agent.stream_chat(
                     message=chat_request.message,
@@ -592,8 +622,18 @@ async def upload_thread_file(
     validate_file_size(file_bytes, 50 * 1024 * 1024, file.filename)
     validate_content_type(file_bytes, file.content_type, ALLOWED_FILE_TYPES)
 
-    # Resolve user's API key (needed for RAG indexing)
-    api_key = _get_api_key_or_raise(current_user.id, "openai", db_session)
+    # Resolve API key for RAG indexing based on the configured embedding provider
+    from rag_config import llm_utils_rag_config
+    embedding_provider = llm_utils_rag_config.get("embeddings", {}).get("provider", "openai")
+
+    try:
+        api_key = _get_api_key_or_raise(current_user.id, embedding_provider, db_session)
+    except HTTPException:
+        api_key = None
+        logger.info(
+            f"No API key for embedding provider '{embedding_provider}' (user {user_id}) "
+            f"— file will be uploaded but RAG indexing skipped."
+        )
 
     file_id = str(uuid.uuid4())
     s3_path = os.path.join("chat_files", thread_id, file_id)
@@ -630,17 +670,38 @@ async def upload_thread_file(
         db_session.commit()
         db_session.refresh(record)
 
-        # ── 3. Generate presigned URL ────────────────────────────────────────
+        # ── 3. If no API key available, skip RAG indexing ────────────────
+        if api_key is None:
+            record.indexing_status = "skipped"
+            db_session.commit()
+            logger.info(f"File '{file.filename}' uploaded (no API key — indexing skipped).")
+            return {
+                "file_id": file_id,
+                "file_name": file.filename,
+                "file_type": file.content_type,
+                "thread_id": thread_id,
+                "indexing_status": "skipped",
+                "message": "File uploaded. RAG indexing skipped (no OpenAI API key).",
+            }
+
+        # ── 4. Generate presigned URL ────────────────────────────────────────
         presigned_url = s3_client.generate_presigned_url(
             "get_object",
             Params={"Bucket": FS_BUCKET, "Key": s3_path},
             ExpiresIn=3600 * 24,  # 24 h – enough for async indexing
         )
 
-        # ── 4. Dispatch Background Task ──────────────────────────────────────
-        async def background_index_file(file_id: str, presigned_url: str, file_name: str, thread_id: str, api_key: str):
+        # ── 5. Dispatch Background Task — uses RAGPlugin directly ─────────
+        async def background_index_file(
+            file_id: str, presigned_url: str, file_name: str,
+            thread_id: str, api_key: str,
+        ):
             from database import SessionLocal
+            from llm_utils_rag.utils.models import File as FileContext
+            from .media_processor import process_media_for_rag
+
             bg_db = SessionLocal()
+            temp_text_file = None
             try:
                 bg_record = bg_db.query(ThreadFile).filter(ThreadFile.file_id == file_id).first()
                 if not bg_record:
@@ -649,12 +710,38 @@ async def upload_thread_file(
                 bg_record.indexing_status = "indexing"
                 bg_db.commit()
 
-                # Call agent to index file (this will also handle vision/audio internally)
-                rag_result = await chat_agent.index_file(
-                    file_url=presigned_url,
-                    file_name=file_name,
-                    thread_id=thread_id,
-                    api_key=api_key,
+                # ── Media pre-processing (images → Vision, audio → Whisper) ──
+                target_file_url = presigned_url
+                try:
+                    temp_text_file = await process_media_for_rag(
+                        presigned_url, file_name, api_key or "",
+                    )
+                    if temp_text_file:
+                        target_file_url = temp_text_file
+                        logger.info(f"Media '{file_name}' processed into text: {temp_text_file}")
+                except Exception as media_err:
+                    logger.warning(f"Media processing skipped for '{file_name}': {media_err}")
+
+                # ── Index via RAGPlugin ───────────────────────────────────────
+                rag_plugin = _make_rag_plugin_for_indexing(api_key or "")
+
+                file_context = FileContext(
+                    documents_path=target_file_url,
+                    documents_name=file_name,
+                    collection_name=thread_id,
+                    metadata={
+                        "thread_id": thread_id,
+                        "filename": file_name,
+                        "vs_id": thread_id,
+                    },
+                )
+
+                logger.info(f"RAG: indexing '{file_name}' into collection '{thread_id}'")
+                rag_result = await rag_plugin.arun({"action": "index", "context": file_context})
+                logger.info(
+                    f"RAG index result for '{file_name}': "
+                    f"status={rag_result.get('status')}, "
+                    f"chunks={rag_result.get('indexed_documents', 0)}"
                 )
 
                 rag_indexed = rag_result.get("status") == "success"
@@ -679,10 +766,19 @@ async def upload_thread_file(
                     )
             except Exception as e:
                 logger.error(f"Error in background indexing for {file_name}: {e}")
-                bg_record.indexing_status = "failed"
-                bg_record.indexing_error = str(e)
-                bg_db.commit()
+                try:
+                    bg_record.indexing_status = "failed"
+                    bg_record.indexing_error = str(e)
+                    bg_db.commit()
+                except Exception:
+                    pass
             finally:
+                # Clean up temporary media text file
+                if temp_text_file and os.path.exists(temp_text_file):
+                    try:
+                        os.remove(temp_text_file)
+                    except OSError:
+                        pass
                 bg_db.close()
 
         background_tasks.add_task(
@@ -691,7 +787,7 @@ async def upload_thread_file(
             presigned_url=presigned_url,
             file_name=file.filename,
             thread_id=thread_id,
-            api_key=api_key
+            api_key=api_key or "",
         )
 
         logger.info(f"File '{file.filename}' uploaded to thread {thread_id} by user {user_id}. Indexing in background.")
@@ -968,3 +1064,148 @@ async def evaluate_rag_batch(
     )
 
     return result
+
+
+# ==================== RT-5: Chat Feedback ====================
+
+@router.post("/messages/{message_id}/feedback", response_model=FeedbackResponse)
+async def submit_feedback(
+    message_id: int,
+    body: FeedbackRequest,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """RT-5: Submit or update feedback (thumbs up/down) for an AI message."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+
+    # Verify the message exists and belongs to user's thread
+    message = db_session.query(ChatMessage).filter(ChatMessage.id == message_id).first()
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    if not await thread_manager.verify_thread_access(message.thread_id, user_id, db_session):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    # Upsert: update existing feedback or create new
+    existing = (
+        db_session.query(MessageFeedback)
+        .filter(
+            MessageFeedback.message_id == message_id,
+            MessageFeedback.user_id == user_id,
+        )
+        .first()
+    )
+
+    if existing:
+        existing.rating = body.rating
+        existing.feedback_text = body.feedback_text
+        db_session.commit()
+        db_session.refresh(existing)
+        return FeedbackResponse(
+            id=existing.id,
+            message_id=existing.message_id,
+            rating=existing.rating,
+            feedback_text=existing.feedback_text,
+            created_at=existing.created_at,
+        )
+
+    feedback = MessageFeedback(
+        message_id=message_id,
+        thread_id=message.thread_id,
+        user_id=user_id,
+        rating=body.rating,
+        feedback_text=body.feedback_text,
+    )
+    db_session.add(feedback)
+    db_session.commit()
+    db_session.refresh(feedback)
+
+    logger.info(f"Feedback submitted: message={message_id}, rating={body.rating}, user={user_id}")
+
+    return FeedbackResponse(
+        id=feedback.id,
+        message_id=feedback.message_id,
+        rating=feedback.rating,
+        feedback_text=feedback.feedback_text,
+        created_at=feedback.created_at,
+    )
+
+
+@router.get("/messages/{message_id}/feedback", response_model=Optional[FeedbackResponse])
+async def get_feedback(
+    message_id: int,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """RT-5: Get the current user's feedback for a specific message."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+
+    feedback = (
+        db_session.query(MessageFeedback)
+        .filter(
+            MessageFeedback.message_id == message_id,
+            MessageFeedback.user_id == user_id,
+        )
+        .first()
+    )
+
+    if not feedback:
+        return None
+
+    return FeedbackResponse(
+        id=feedback.id,
+        message_id=feedback.message_id,
+        rating=feedback.rating,
+        feedback_text=feedback.feedback_text,
+        created_at=feedback.created_at,
+    )
+
+
+@router.get("/threads/{thread_id}/feedback-summary")
+async def thread_feedback_summary(
+    thread_id: str,
+    request: Request,
+    db_session: Session = Depends(get_db),
+):
+    """RT-5: Get aggregated feedback stats for a thread."""
+    token = gettoken(request)
+    current_user = get_user_from_token(token, db_session)
+    user_id = str(current_user.id)
+
+    if not await thread_manager.verify_thread_access(thread_id, user_id, db_session):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    from sqlalchemy import func as sqlfunc
+    stats = (
+        db_session.query(
+            sqlfunc.count(MessageFeedback.id).label("total"),
+            sqlfunc.avg(MessageFeedback.rating).label("avg_rating"),
+            sqlfunc.count(sqlfunc.nullif(MessageFeedback.rating, 1)).label("positive"),
+        )
+        .filter(MessageFeedback.thread_id == thread_id)
+        .first()
+    )
+
+    thumbs_up = (
+        db_session.query(sqlfunc.count(MessageFeedback.id))
+        .filter(MessageFeedback.thread_id == thread_id, MessageFeedback.rating >= 4)
+        .scalar()
+    ) or 0
+
+    thumbs_down = (
+        db_session.query(sqlfunc.count(MessageFeedback.id))
+        .filter(MessageFeedback.thread_id == thread_id, MessageFeedback.rating <= 2)
+        .scalar()
+    ) or 0
+
+    return {
+        "thread_id": thread_id,
+        "total_feedback": stats.total or 0,
+        "avg_rating": round(float(stats.avg_rating), 2) if stats.avg_rating else None,
+        "thumbs_up": thumbs_up,
+        "thumbs_down": thumbs_down,
+    }

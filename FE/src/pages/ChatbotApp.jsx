@@ -27,6 +27,10 @@ import TuneIcon from "@mui/icons-material/Tune";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import ImageIcon from "@mui/icons-material/Image";
 import PublicIcon from "@mui/icons-material/Public";
+import ThumbUpAltOutlinedIcon from "@mui/icons-material/ThumbUpAltOutlined";
+import ThumbDownAltOutlinedIcon from "@mui/icons-material/ThumbDownAltOutlined";
+import ThumbUpAltIcon from "@mui/icons-material/ThumbUpAlt";
+import ThumbDownAltIcon from "@mui/icons-material/ThumbDownAlt";
 import CalculateIcon from "@mui/icons-material/Calculate";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
@@ -75,17 +79,26 @@ export default function ChatbotApp() {
   const chatImageInputRef = useRef(null);
   const [useMultiAgent, setUseMultiAgent] = useState(false); // AI-2: Multi-agent toggle
   const [agentPhase, setAgentPhase] = useState(null); // AI-2: Phase indicator
+  const [feedbackMap, setFeedbackMap] = useState({}); // RT-5: {messageId: rating}
+  const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false); // RT-5: text feedback dialog
+  const [feedbackTarget, setFeedbackTarget] = useState(null); // RT-5: message being rated
+  const [feedbackText, setFeedbackText] = useState(""); // RT-5: written feedback
 
   useEffect(() => { loadThreads(); loadModels(); }, []);
 
   useEffect(() => {
     if (activeThreadId) {
-      loadMessages(activeThreadId);
+      // Don't reload messages from DB while streaming — it would wipe
+      // the optimistically-added user message and the in-progress response.
+      if (!loading) {
+        loadMessages(activeThreadId);
+      }
       loadThreadFiles(activeThreadId);
     } else {
       setMessages([]);
       setThreadFiles([]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeThreadId]);
 
   // Polling for file indexing status
@@ -319,6 +332,44 @@ export default function ChatbotApp() {
     }
   };
 
+  // ─── RT-5: Feedback handlers ───
+  const handleFeedback = async (messageId, rating) => {
+    try {
+      await api.post(`/chatbot/messages/${messageId}/feedback`, {
+        rating,
+        feedback_text: null,
+      });
+      setFeedbackMap((prev) => ({ ...prev, [messageId]: rating }));
+      showToast(rating >= 4 ? "Thanks for the feedback! 👍" : "Thanks for the feedback!", "success");
+
+      // If thumbs down, open text feedback dialog
+      if (rating <= 2) {
+        setFeedbackTarget(messageId);
+        setFeedbackText("");
+        setFeedbackDialogOpen(true);
+      }
+    } catch (err) {
+      console.error("Failed to submit feedback:", err);
+      showToast("Failed to submit feedback", "error");
+    }
+  };
+
+  const handleSubmitFeedbackText = async () => {
+    if (!feedbackTarget) return;
+    try {
+      await api.post(`/chatbot/messages/${feedbackTarget}/feedback`, {
+        rating: feedbackMap[feedbackTarget] || 1,
+        feedback_text: feedbackText.trim() || null,
+      });
+      setFeedbackDialogOpen(false);
+      setFeedbackTarget(null);
+      setFeedbackText("");
+      showToast("Feedback submitted", "success");
+    } catch (err) {
+      console.error("Failed to submit feedback text:", err);
+    }
+  };
+
   const handleSend = async () => {
     if (!input.trim() || loading) return;
     const userMsg = input.trim();
@@ -365,7 +416,12 @@ export default function ChatbotApp() {
                 newThreadId = data.thread_id;
                 setActiveThreadId(newThreadId);
               }
-              if (data.type === "content") {
+              if (data.type === "typing_start") {
+                // RT-3: Show typing indicator
+                setToolActivity({ tool: "typing", toolCategory: "typing", query: "", label: "AI is thinking..." });
+              } else if (data.type === "content") {
+                // Clear typing indicator on first content chunk
+                setToolActivity(null);
                 accumulated += data.content;
                 setStreamingContent(accumulated);
               } else if (data.type === "tool_start") {
@@ -414,6 +470,10 @@ export default function ChatbotApp() {
         }
       }
       await loadThreads();
+      // Reload messages from the DB to sync with persisted state
+      if (newThreadId) {
+        await loadMessages(newThreadId);
+      }
     } catch (err) {
       setMessages((prev) => [...prev, { role: "assistant", content: "❌ " + (err.message || "Connection error") }]);
       setStreamingContent("");
@@ -771,7 +831,7 @@ export default function ChatbotApp() {
           {activeThreadId && threadFiles.length > 0 && (
             <Box display="flex" gap={0.5} flexWrap="wrap">
               {threadFiles.map((f) => (
-                <Tooltip key={f.file_id} title={f.indexing_status === "failed" ? (f.indexing_error || "Indexing failed") : (f.indexing_status === "completed" ? `Indexed ${f.indexed_chunks} chunks` : "Đang xử lý...")}>
+                <Tooltip key={f.file_id} title={f.indexing_status === "failed" ? (f.indexing_error || "Indexing failed") : (f.indexing_status === "completed" ? `Indexed ${f.indexed_chunks} chunks` : f.indexing_status === "skipped" ? "File uploaded (indexing skipped — no API key)" : "Đang xử lý...")}>
                   <Chip
                     icon={
                       (f.indexing_status === "pending" || f.indexing_status === "indexing") ? (
@@ -954,6 +1014,39 @@ export default function ChatbotApp() {
                             />
                           ))}
                         </Box>
+                      </Box>
+                    )}
+                    {/* RT-5: Feedback buttons for assistant messages */}
+                    {msg.role === "assistant" && msg.id && (
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1, pt: 0.5, borderTop: `1px solid ${isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)"}` }}>
+                        <Tooltip title="Good response">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleFeedback(msg.id, 5)}
+                            sx={{
+                              p: 0.5,
+                              color: feedbackMap[msg.id] === 5 ? "#10B981" : "text.disabled",
+                              transition: "all 0.2s",
+                              "&:hover": { color: "#10B981", transform: "scale(1.15)" },
+                            }}
+                          >
+                            {feedbackMap[msg.id] === 5 ? <ThumbUpAltIcon sx={{ fontSize: 16 }} /> : <ThumbUpAltOutlinedIcon sx={{ fontSize: 16 }} />}
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Bad response">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleFeedback(msg.id, 1)}
+                            sx={{
+                              p: 0.5,
+                              color: feedbackMap[msg.id] === 1 ? "#EF4444" : "text.disabled",
+                              transition: "all 0.2s",
+                              "&:hover": { color: "#EF4444", transform: "scale(1.15)" },
+                            }}
+                          >
+                            {feedbackMap[msg.id] === 1 ? <ThumbDownAltIcon sx={{ fontSize: 16 }} /> : <ThumbDownAltOutlinedIcon sx={{ fontSize: 16 }} />}
+                          </IconButton>
+                        </Tooltip>
                       </Box>
                     )}
                   </Paper>
@@ -1304,6 +1397,31 @@ export default function ChatbotApp() {
           )}
           <Button onClick={() => setPromptDialogOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
           <Button variant="contained" onClick={handleSavePrompt} sx={{ textTransform: "none" }}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* RT-5: Text Feedback Dialog (appears after thumbs down) */}
+      <Dialog open={feedbackDialogOpen} onClose={() => setFeedbackDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>What went wrong?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Help us improve by sharing what was wrong with this response.
+          </Typography>
+          <TextField
+            fullWidth
+            placeholder="The response was inaccurate because..."
+            value={feedbackText}
+            onChange={(e) => setFeedbackText(e.target.value)}
+            multiline
+            minRows={3}
+            maxRows={6}
+            inputProps={{ maxLength: 2000 }}
+            helperText={`${feedbackText.length}/2000 (optional)`}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setFeedbackDialogOpen(false)} sx={{ textTransform: "none" }}>Skip</Button>
+          <Button variant="contained" onClick={handleSubmitFeedbackText} sx={{ textTransform: "none" }}>Submit</Button>
         </DialogActions>
       </Dialog>
 

@@ -450,3 +450,164 @@ async def create_model(
         },
     }
 
+
+# ==================== INT-10: RAG Analytics Dashboard ====================
+
+@router.get("/rag/stats")
+async def rag_overview_stats(
+    request: Request,
+    current_user: Account = Depends(require_role("admin", "superadmin")),
+    db: Session = Depends(get_db),
+):
+    """RAG pipeline overview — indexing counts, chunk totals, error rates."""
+    total_files = db.query(func.count(ThreadFile.id)).scalar() or 0
+    indexed_files = db.query(func.count(ThreadFile.id)).filter(ThreadFile.is_indexed == True).scalar() or 0
+    failed_files = db.query(func.count(ThreadFile.id)).filter(ThreadFile.indexing_status == "failed").scalar() or 0
+    pending_files = db.query(func.count(ThreadFile.id)).filter(ThreadFile.indexing_status == "pending").scalar() or 0
+    indexing_files = db.query(func.count(ThreadFile.id)).filter(ThreadFile.indexing_status == "indexing").scalar() or 0
+    total_chunks = db.query(func.coalesce(func.sum(ThreadFile.indexed_chunks), 0)).scalar()
+    avg_chunks = db.query(func.coalesce(func.avg(ThreadFile.indexed_chunks), 0)).filter(ThreadFile.indexed_chunks > 0).scalar()
+
+    # Unique collections (threads with RAG files)
+    collections = db.query(func.count(func.distinct(ThreadFile.collection_name))).filter(
+        ThreadFile.collection_name.isnot(None)
+    ).scalar() or 0
+
+    return {
+        "total_files": total_files,
+        "indexed_files": indexed_files,
+        "failed_files": failed_files,
+        "pending_files": pending_files,
+        "indexing_files": indexing_files,
+        "total_chunks": int(total_chunks),
+        "avg_chunks_per_file": round(float(avg_chunks), 1),
+        "total_collections": collections,
+        "success_rate": round(indexed_files / total_files * 100, 1) if total_files > 0 else 0,
+        "error_rate": round(failed_files / total_files * 100, 1) if total_files > 0 else 0,
+    }
+
+
+@router.get("/rag/chunks")
+async def rag_chunk_distribution(
+    request: Request,
+    current_user: Account = Depends(require_role("admin", "superadmin")),
+    db: Session = Depends(get_db),
+):
+    """Chunk distribution per file type and collection."""
+    from sqlalchemy import case
+
+    # By file type
+    by_type = (
+        db.query(
+            ThreadFile.file_type,
+            func.count(ThreadFile.id).label("file_count"),
+            func.coalesce(func.sum(ThreadFile.indexed_chunks), 0).label("total_chunks"),
+            func.coalesce(func.avg(ThreadFile.indexed_chunks), 0).label("avg_chunks"),
+        )
+        .filter(ThreadFile.is_indexed == True)
+        .group_by(ThreadFile.file_type)
+        .order_by(func.sum(ThreadFile.indexed_chunks).desc())
+        .all()
+    )
+
+    # Top collections by chunk count
+    top_collections = (
+        db.query(
+            ThreadFile.collection_name,
+            func.count(ThreadFile.id).label("file_count"),
+            func.coalesce(func.sum(ThreadFile.indexed_chunks), 0).label("total_chunks"),
+        )
+        .filter(ThreadFile.collection_name.isnot(None), ThreadFile.is_indexed == True)
+        .group_by(ThreadFile.collection_name)
+        .order_by(func.sum(ThreadFile.indexed_chunks).desc())
+        .limit(20)
+        .all()
+    )
+
+    return {
+        "by_file_type": [
+            {
+                "file_type": row.file_type,
+                "file_count": row.file_count,
+                "total_chunks": int(row.total_chunks),
+                "avg_chunks": round(float(row.avg_chunks), 1),
+            }
+            for row in by_type
+        ],
+        "top_collections": [
+            {
+                "collection_name": row.collection_name,
+                "file_count": row.file_count,
+                "total_chunks": int(row.total_chunks),
+            }
+            for row in top_collections
+        ],
+    }
+
+
+@router.get("/rag/files")
+async def rag_recent_files(
+    request: Request,
+    current_user: Account = Depends(require_role("admin", "superadmin")),
+    limit: int = Query(50, ge=1, le=200),
+    status_filter: str = Query(None, description="Filter by indexing_status: pending, indexing, completed, failed"),
+    db: Session = Depends(get_db),
+):
+    """Recent RAG files with indexing status — for monitoring the pipeline."""
+    query = db.query(ThreadFile).order_by(ThreadFile.created_at.desc())
+
+    if status_filter:
+        query = query.filter(ThreadFile.indexing_status == status_filter)
+
+    files = query.limit(limit).all()
+
+    return {
+        "files": [
+            {
+                "id": f.id,
+                "thread_id": f.thread_id,
+                "file_name": f.file_name,
+                "file_type": f.file_type,
+                "indexing_status": f.indexing_status,
+                "indexed_chunks": f.indexed_chunks,
+                "indexing_error": f.indexing_error[:200] if f.indexing_error else None,
+                "collection_name": f.collection_name,
+                "created_at": f.created_at.isoformat() if f.created_at else None,
+            }
+            for f in files
+        ],
+        "total": len(files),
+    }
+
+
+@router.get("/rag/errors")
+async def rag_indexing_errors(
+    request: Request,
+    current_user: Account = Depends(require_role("admin", "superadmin")),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Recent indexing errors — for debugging failed RAG ingestion."""
+    errors = (
+        db.query(ThreadFile)
+        .filter(ThreadFile.indexing_status == "failed", ThreadFile.indexing_error.isnot(None))
+        .order_by(ThreadFile.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "errors": [
+            {
+                "id": f.id,
+                "thread_id": f.thread_id,
+                "file_name": f.file_name,
+                "file_type": f.file_type,
+                "error": f.indexing_error,
+                "created_at": f.created_at.isoformat() if f.created_at else None,
+            }
+            for f in errors
+        ],
+        "total_errors": len(errors),
+    }
+
