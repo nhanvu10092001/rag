@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
-from auth.models import Account
+from models.accounts import Account
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> Account:

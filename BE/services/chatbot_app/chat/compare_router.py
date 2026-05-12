@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
 from auth.service import get_user_api_key
-from services.chatbot_app.chat.models import ThreadFile
+from models.chat import ThreadFile
 from services.chatbot_app.chat.thread_manager import thread_manager
 from services.model_service import get_model_by_id
 from logs import logger

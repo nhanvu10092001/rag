@@ -2,7 +2,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from models.team import Team, TeamMember
-from auth.models import Account
+from models.accounts import Account
 
 
 def create_team(name: str, description: str, owner_id: int, db: Session) -> Team:

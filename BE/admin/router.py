@@ -10,10 +10,10 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
-from auth.models import Account
+from models.accounts import Account
 from middleware.rbac import require_role
 from models.ai_model import AIModel
-from services.chatbot_app.chat.models import ChatThread, ChatMessage, ThreadFile
+from models.chat import ChatThread, ChatMessage, ThreadFile
 from services import audit_service, usage_service
 from admin.schemas import (
     UpdateUserRoleRequest,

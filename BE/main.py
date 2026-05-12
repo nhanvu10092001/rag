@@ -18,6 +18,7 @@ from services.chatbot_app.chat.branch_router import router as branch_router
 from services.chatbot_app.chat.ws_router import router as ws_router
 from services.chatbot_app.chat.agent import chat_agent
 from services.chatbot_app.chat.compare_router import router as compare_router
+from services.chatbot_app.chat.voice_router import router as voice_router
 
 # Notification, Webhook, Reindex & GDPR routers
 from services.notification_router import router as notification_router
@@ -117,6 +118,7 @@ API_V1_PREFIX = "/api/v1"
 app.include_router(auth_router, prefix=API_V1_PREFIX)
 app.include_router(admin_router, prefix=API_V1_PREFIX)
 app.include_router(team_router, prefix=API_V1_PREFIX)
+app.include_router(team_router, prefix=API_V1_PREFIX)
 
 # Chatbot App
 app.include_router(file_upload_router, prefix=API_V1_PREFIX)
@@ -128,6 +130,7 @@ app.include_router(share_router, prefix=API_V1_PREFIX)
 app.include_router(branch_router, prefix=API_V1_PREFIX)
 app.include_router(ws_router, prefix=API_V1_PREFIX)
 app.include_router(compare_router, prefix=API_V1_PREFIX)
+app.include_router(voice_router, prefix=API_V1_PREFIX)
 app.include_router(notification_router, prefix=API_V1_PREFIX)
 app.include_router(webhook_router, prefix=API_V1_PREFIX)
 app.include_router(reindex_router, prefix=API_V1_PREFIX)
@@ -153,6 +156,7 @@ app.include_router(share_router)
 app.include_router(branch_router)
 app.include_router(ws_router)
 app.include_router(compare_router)
+app.include_router(voice_router)
 app.include_router(notification_router)
 app.include_router(webhook_router)
 app.include_router(reindex_router)

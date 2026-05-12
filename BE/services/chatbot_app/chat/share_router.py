@@ -16,10 +16,10 @@ from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import Session
 
-from database import Base, get_db
+from models.thread_share import ThreadShare, get_db
 from auth.utils import gettoken, get_user_from_token
 from .thread_manager import thread_manager
-from .models import ChatThread, ChatMessage
+from models.chat import ChatThread, ChatMessage
 from logs import logger
 
 router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])
@@ -27,16 +27,7 @@ router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])
 
 # ── Model ────────────────────────────────────────────────────────────────────
 
-class ThreadShare(Base):
-    """RT-6: Shareable link for a chat thread."""
-    __tablename__ = "thread_shares"
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    thread_id = Column(String(64), nullable=False, index=True)
-    share_token = Column(String(64), unique=True, nullable=False, index=True)
-    created_by = Column(String(64), nullable=False)
-    access_level = Column(String(20), nullable=False, default="public")  # public, team, private
-    is_active = Column(Boolean, default=True)
     view_count = Column(Integer, default=0)
     expires_at = Column(DateTime(timezone=True), nullable=True)  # Optional expiry
     created_at = Column(DateTime(timezone=True), server_default=func.now())

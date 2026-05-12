@@ -16,7 +16,7 @@ from .schemas import (
     FeedbackResponse,
 )
 from .agent import chat_agent
-from .models import ThreadFile, MessageFeedback, ChatMessage
+from models.chat import ThreadFile, MessageFeedback, ChatMessage
 from .thread_manager import thread_manager
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
@@ -174,6 +174,10 @@ async def stream_chat(
             logger.info(f"Creating new thread for user {user_id}")
             thread_id = await thread_manager.create_thread(user_id, db_session)
             logger.info(f"New thread created: {thread_id}")
+        else:
+            has_access = await thread_manager.verify_thread_access(thread_id, user_id, db_session)
+            if not has_access:
+                raise HTTPException(status_code=403, detail="Thread access denied")
 
         # Store user message
         logger.debug(f"Storing user message in thread {thread_id}")
@@ -468,7 +472,7 @@ async def export_thread(
         messages = await thread_manager.get_thread_messages(thread_id, user_id, db_session)
 
         # Get thread title
-        from .models import ChatThread
+        from models.chat import ChatThread
         thread = db_session.query(ChatThread).filter(
             ChatThread.thread_id == thread_id,
         ).first()

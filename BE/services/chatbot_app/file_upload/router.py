@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from .api_models import ALLOWED_FILE_TYPES
-from .models import ChatUploadedFile
+from models.chat_uploaded_file import ChatUploadedFile
 from misc import s3_client
 from misc import mq_factory
 from database import get_db

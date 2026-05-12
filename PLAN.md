@@ -337,12 +337,12 @@ Coordinator → Planner → Executor → Reviewer (SubagentRegistry)
 
 - [x] **INT-1:** Prompt Templates Library — pre-built prompts cho coding, writing, analysis, translation ✅ `@antigravity`
 - [x] **INT-2:** Chat Personas / Agents — pre-configured AI personalities (Code Expert, Data Analyst, Writer) ✅ `@antigravity`
-- [ ] **INT-3:** Knowledge Graph — Neo4j integration, entity extraction, relationship visualization
+- [x] **INT-3:** Knowledge Graph — Neo4j integration, entity extraction, relationship visualization ✅ `@antigravity`
 - [x] **INT-4:** Chat branching / forking — fork conversation tại bất kỳ message nào, tạo "what-if" branches ✅ `@antigravity`
 - [x] **INT-5:** Document comparison — so sánh 2+ documents bằng RAG, highlight khác biệt ✅ `@antigravity`
-- [ ] **INT-6:** Agentic RAG — agent tự quyết định retrieval strategy dựa trên query complexity
-- [ ] **INT-7:** Plugin system — MCP-based extensible plugin architecture cho third-party tools
-- [ ] **INT-8:** Multi-modal RAG — kết hợp text + image embeddings trong cùng vector store
+- [x] **INT-6:** Agentic RAG — agent tự quyết định retrieval strategy dựa trên query complexity ✅ `@antigravity`
+- [x] **INT-7:** Plugin system — MCP-based extensible plugin architecture cho third-party tools ✅ `@antigravity`
+- [x] **INT-8:** Multi-modal RAG — kết hợp text + image embeddings trong cùng vector store ✅ `@antigravity`
 - [x] **INT-9:** Scheduled re-indexing — cron job tự động re-index documents khi source thay đổi ✅ `@antigravity`
 - [x] **INT-10:** RAG Analytics Dashboard — visualize retrieval quality, chunk distribution, query patterns ✅ `@antigravity`
 
@@ -350,9 +350,9 @@ Coordinator → Planner → Executor → Reviewer (SubagentRegistry)
 > **Mục tiêu:** Enterprise-grade features, scalability, và production hardening
 
 - [ ] **ENT-1:** OAuth / SSO — Google, GitHub, Microsoft login + SAML/OIDC
-- [ ] **ENT-2:** API Gateway — Kong/Traefik cho centralized rate limiting, auth, routing
+- [x] **ENT-2:** API Gateway — Kong/Traefik cho centralized rate limiting, auth, routing ✅ `@antigravity`
 - [x] **ENT-3:** API versioning — migrate tất cả endpoints sang `/api/v1/` prefix ✅ `@antigravity`
-- [ ] **ENT-4:** Multi-workspace isolation — mỗi organization có workspace riêng biệt (data isolation)
+- [x] **ENT-4:** Multi-workspace isolation — mỗi organization có workspace riêng biệt (data isolation) ✅ `@antigravity`
 - [ ] **ENT-5:** Test suite — pytest (BE) + Vitest (FE) với coverage ≥ 80%
 - [ ] **ENT-6:** SDK / Client library — Python + TypeScript SDK cho  API
 - [x] **ENT-7:** Webhook outgoing — gửi events (indexing done, new message) đến external services ✅ `@antigravity`

@@ -12,6 +12,8 @@ from logs import logger
 from .custom_tools import CUSTOM_TOOLS
 from .mcp_tools import get_mcp_langchain_tools
 from .vision_tool import VisionAnalysisTool
+from ..plugins.manager import plugin_manager
+from langchain_core.tools import StructuredTool
 
 
 def get_all_tools(
@@ -94,6 +96,27 @@ def get_all_tools(
             tools.extend(mcp_tools)
     except Exception as e:
         logger.warning(f"MCP tools unavailable: {e}")
+
+    # 5. INT-7: Dynamic Plugins
+    try:
+        for plugin in plugin_manager.plugins.values():
+            schema = plugin.get_tool_schema()
+            func_name = schema["function"]["name"]
+            func_desc = schema["function"]["description"]
+            
+            # Create a wrapper function that calls plugin.execute
+            # Since LangChain's Tool needs a static schema, we define a generic async wrapper
+            async def plugin_wrapper(*args, _plugin=plugin, **kwargs):
+                return await _plugin.execute(**kwargs)
+                
+            plugin_tool = StructuredTool.from_function(
+                coroutine=plugin_wrapper,
+                name=func_name,
+                description=func_desc,
+            )
+            tools.append(plugin_tool)
+    except Exception as e:
+        logger.error(f"Failed to load dynamic plugins: {e}")
 
     logger.debug(f"Total tools loaded: {len(tools)}")
     return tools

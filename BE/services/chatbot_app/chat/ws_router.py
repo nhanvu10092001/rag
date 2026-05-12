@@ -19,12 +19,82 @@ from logs import logger
 
 from .agent import chat_agent
 from .thread_manager import thread_manager
-from .models import ThreadFile
+from models.chat import ThreadFile
 
 router = APIRouter(tags=["CHATBOT"])
 
 # Heartbeat interval (seconds)
 HEARTBEAT_INTERVAL = 30
+
+
+class ConnectionManager:
+    def __init__(self):
+        # Maps thread_id -> list of connection dicts: {"websocket": WebSocket, "user_id": str, "cancel_event": asyncio.Event}
+        self.active_connections: dict[str, list[dict]] = {}
+
+    async def connect(self, websocket: WebSocket, thread_id: str, user_id: str, cancel_event: asyncio.Event):
+        await websocket.accept()
+        if thread_id not in self.active_connections:
+            self.active_connections[thread_id] = []
+        self.active_connections[thread_id].append({
+            "websocket": websocket,
+            "user_id": user_id,
+            "cancel_event": cancel_event,
+        })
+        # Broadcast user joined
+        await self.broadcast(thread_id, {
+            "type": "system",
+            "content": f"User {user_id} joined the thread."
+        }, exclude=websocket)
+
+    def disconnect(self, websocket: WebSocket, thread_id: str, user_id: str):
+        if thread_id in self.active_connections:
+            self.active_connections[thread_id] = [
+                conn for conn in self.active_connections[thread_id]
+                if conn["websocket"] != websocket
+            ]
+            if not self.active_connections[thread_id]:
+                del self.active_connections[thread_id]
+            else:
+                # Need an asyncio task for disconnect broadcast since disconnect is sync
+                asyncio.create_task(self.broadcast(thread_id, {
+                    "type": "system",
+                    "content": f"User {user_id} left the thread."
+                }))
+
+    async def broadcast(self, thread_id: str, message: dict, exclude: Optional[WebSocket] = None):
+        if thread_id in self.active_connections:
+            for conn in self.active_connections[thread_id]:
+                if exclude and conn["websocket"] == exclude:
+                    continue
+                try:
+                    await conn["websocket"].send_json(message)
+                except Exception as e:
+                    logger.error(f"Failed to broadcast to {conn['user_id']}: {e}")
+
+    def get_cancel_events(self, thread_id: str) -> list[asyncio.Event]:
+        """Get all cancel events for a room."""
+        if thread_id in self.active_connections:
+            return [c["cancel_event"] for c in self.active_connections[thread_id]]
+        return []
+
+    def set_cancel(self, thread_id: str):
+        """Trigger cancel for all connections in a thread."""
+        for event in self.get_cancel_events(thread_id):
+            event.set()
+
+    def clear_cancel(self, thread_id: str):
+        """Clear cancel flag for all connections in a thread."""
+        for event in self.get_cancel_events(thread_id):
+            event.clear()
+
+    def is_cancelled(self, thread_id: str) -> bool:
+        """Check if any connection requested cancellation."""
+        events = self.get_cancel_events(thread_id)
+        return any(e.is_set() for e in events)
+
+
+manager = ConnectionManager()
 
 
 def _get_api_key_or_none(user_id: int, provider: str, db: Session) -> str:
@@ -93,11 +163,12 @@ async def websocket_chat(websocket: WebSocket, thread_id: str):
         db.close()
         return
 
-    await websocket.accept()
-    logger.info(f"WebSocket connected: user={user_id}, thread={thread_id}")
-
     # Cancel token for aborting streams
     cancel_event = asyncio.Event()
+    
+    # Add to room
+    await manager.connect(websocket, thread_id, user_id, cancel_event)
+    logger.info(f"WebSocket connected: user={user_id}, thread={thread_id}")
     heartbeat_task: Optional[asyncio.Task] = None
 
     async def heartbeat():
@@ -130,8 +201,8 @@ async def websocket_chat(websocket: WebSocket, thread_id: str):
                 continue
 
             if msg_type == "cancel":
-                cancel_event.set()
-                await websocket.send_json({"type": "end", "content": "Cancelled"})
+                manager.set_cancel(thread_id)
+                await manager.broadcast(thread_id, {"type": "end", "content": "Cancelled"})
                 continue
 
             if msg_type != "message":
@@ -139,7 +210,14 @@ async def websocket_chat(websocket: WebSocket, thread_id: str):
                 continue
 
             # ── Handle chat message ──────────────────────────────────
-            cancel_event.clear()
+            manager.clear_cancel(thread_id)
+            
+            # Broadcast the user's message to others in the room
+            await manager.broadcast(thread_id, {
+                "type": "user_message",
+                "content": data.get("content", ""),
+                "user_id": user_id,
+            }, exclude=websocket)
             message = data.get("content", "").strip()
             model = data.get("model", "gpt-4o-mini")
             use_multi_agent = data.get("use_multi_agent", False)
@@ -186,18 +264,19 @@ async def websocket_chat(websocket: WebSocket, thread_id: str):
                     conversation_summary=conversation_summary,
                     use_multi_agent=use_multi_agent,
                 ):
-                    # Check for cancel
-                    if cancel_event.is_set():
+                    # Check for cancel from ANY user in the room
+                    if manager.is_cancelled(thread_id):
                         break
 
-                    await websocket.send_json(event)
+                    # Broadcast the chunk to ALL users in the room
+                    await manager.broadcast(thread_id, event)
 
                     if event.get("type") == "content":
                         full_response += event.get("content", "")
 
                 # Send end marker
-                if not cancel_event.is_set():
-                    await websocket.send_json({"type": "end", "content": "", "thread_id": thread_id})
+                if not manager.is_cancelled(thread_id):
+                    await manager.broadcast(thread_id, {"type": "end", "content": "", "thread_id": thread_id})
 
                 # Save assistant response
                 if full_response:
@@ -205,13 +284,14 @@ async def websocket_chat(websocket: WebSocket, thread_id: str):
 
             except Exception as e:
                 logger.error(f"WebSocket stream error: {e}", exc_info=True)
-                await websocket.send_json({"type": "error", "content": str(e)})
+                await manager.broadcast(thread_id, {"type": "error", "content": str(e)})
 
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected: user={user_id}, thread={thread_id}")
     except Exception as e:
         logger.error(f"WebSocket error: {e}", exc_info=True)
     finally:
+        manager.disconnect(websocket, thread_id, user_id)
         if heartbeat_task:
             heartbeat_task.cancel()
         db.close()

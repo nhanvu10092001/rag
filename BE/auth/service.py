@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from auth.models import Account
+from models.accounts import Account
 from auth.utils import hash_password, verify_password, create_access_token, get_user_from_token
 
 

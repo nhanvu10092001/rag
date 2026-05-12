@@ -9,7 +9,7 @@ from const import FS_BUCKET, S3_FILE_ROOT_PATH, UPLOAD_CONSUMER_QUEUE
 from logs import logger
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
-from services.image_app.img_upload.models import UploadedFile
+from models.image_upload import UploadedFile
 
 router = APIRouter(prefix="/io", tags=["IO"])
 

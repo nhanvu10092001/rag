@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
 from .thread_manager import thread_manager
-from .models import ChatThread, ChatMessage
+from models.chat import ChatThread, ChatMessage
 from logs import logger
 
 router = APIRouter(prefix="/chatbot", tags=["CHATBOT"])

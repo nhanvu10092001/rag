@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from auth.utils import gettoken, get_user_from_token
-from auth.models import Account
+from models.accounts import Account
 from middleware.rbac import require_role
-from services.chatbot_app.chat.models import ChatThread, ChatMessage, ThreadFile, MessageFeedback
+from models.chat import ChatThread, ChatMessage, ThreadFile, MessageFeedback
 from logs import logger
 
 router = APIRouter(tags=["Data & Compliance"])

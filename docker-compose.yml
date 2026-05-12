@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   # --- Infrastructure ---
@@ -35,6 +34,23 @@ services:
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+  neo4j:
+    image: neo4j:5-community
+    container_name: _neo4j
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-password}
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4jdata:/data
+    healthcheck:
+      test: ["CMD", "wget", "http://localhost:7474", "-O", "-"]
+      interval: 10s
       timeout: 5s
       retries: 5
     restart: unless-stopped
@@ -96,12 +112,26 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
     restart: unless-stopped
 
+  traefik:
+    image: traefik:v3.0
+    container_name: _gateway
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entryPoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8080:8080" # Dashboard
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    restart: unless-stopped
+
   # --- Core Applications ---
   backend:
     build:
       context: .
       dockerfile: BE/Dockerfile
-    container_name: _backend
     depends_on:
       db:
         condition: service_healthy
@@ -136,16 +166,24 @@ services:
         condition: on-failure
         delay: 5s
         max_attempts: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=PathPrefix(`/api`) || PathPrefix(`/docs`) || PathPrefix(`/openapi.json`)"
+      - "traefik.http.routers.backend.entrypoints=web"
+      - "traefik.http.services.backend.loadbalancer.server.port=8000"
+      # ENT-2: Rate limiting (100 req per min)
+      - "traefik.http.middlewares.backend-ratelimit.ratelimit.average=100"
+      - "traefik.http.middlewares.backend-ratelimit.ratelimit.burst=50"
+      - "traefik.http.routers.backend.middlewares=backend-ratelimit"
 
   frontend:
     build:
       context: .
       dockerfile: FE/Dockerfile
-    container_name: _frontend
     depends_on:
       - backend
-    ports:
-      - "5173:5173"
+    depends_on:
+      - backend
     volumes:
       - ./FE:/app/FE
       - /app/FE/node_modules
@@ -156,6 +194,11 @@ services:
         limits:
           cpus: '0.5'
           memory: 512M
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.services.frontend.loadbalancer.server.port=5173"
 
   # --- Consumers ---
   consumer_auto_quotation:
@@ -301,3 +344,4 @@ volumes:
   prometheus_data:
   grafana_data:
   loki_data:
+  neo4jdata:

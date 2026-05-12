@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from database import get_db
-from auth.models import Account
+from models.accounts import Account
 from middleware.rbac import require_role
-from services.chatbot_app.chat.models import ThreadFile
+from models.chat import ThreadFile
 from logs import logger
 
 router = APIRouter(prefix="/admin/reindex", tags=["ADMIN"])

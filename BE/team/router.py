@@ -4,7 +4,7 @@ from typing import List
 
 from database import get_db
 from middleware.rbac import get_current_user
-from auth.models import Account
+from models.accounts import Account
 from models.team import Team, TeamMember
 from team.schemas import TeamCreate, TeamResponse, TeamMemberCreate, TeamMemberResponse
 from logs import logger

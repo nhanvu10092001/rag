@@ -23,6 +23,7 @@ load_dotenv()
 # ── Centralized imports ────────────────────────────────────────────────────
 from .llm_factory import create_llm
 from .tools import get_all_tools
+from .rag_router import rag_router
 
 # AI-3: Summarization threshold
 SUMMARY_THRESHOLD = int(os.getenv("SUMMARY_THRESHOLD", 30))
@@ -44,6 +45,7 @@ class AgentState(TypedDict):
     conversation_summary: Optional[str]  # AI-3: compressed conversation context
     image_files: Optional[dict]  # AI-7: {file_name: s3_path} for images in thread
     use_multi_agent: bool  # AI-2: delegate to multi-agent workflow
+    rag_strategy: Optional[str]  # INT-6: RAG routing strategy (bypass, search, summarize)
 
 
 def _make_rag_plugin(api_key: str) -> RAGPlugin:
@@ -111,11 +113,17 @@ class ChatAgent:
         image_files = state.get("image_files") or {}
 
         rag_plugin = _make_rag_plugin(api_key) if has_rag_files else None
-
+        
+        # Determine RAG strategy
+        strategy = state.get("rag_strategy", "search")
+        if strategy == "bypass":
+            rag_plugin = None  # Disable RAG tool
+            
+        # For summarization, we might want to tweak the tool but for now we just pass it
         return get_all_tools(
             api_key=api_key,
             collection_name=collection_name,
-            has_rag_files=has_rag_files,
+            has_rag_files=has_rag_files and strategy != "bypass",
             image_files=image_files,
             rag_plugin=rag_plugin,
         )
@@ -389,6 +397,7 @@ Use these tools when the user asks about files or directories on the server.
         """Index a file into the thread's RAG collection using the user's API key."""
         from llm_utils_rag.utils.models import File as FileContext
         from .media_processor import process_media_for_rag
+        from .graph_service import graph_service
 
         rag_plugin = _make_rag_plugin(api_key)
         
@@ -416,6 +425,36 @@ Use these tools when the user asks about files or directories on the server.
 
             logger.info(f"RAG: indexing '{file_name}' into collection '{thread_id}'")
             result = await rag_plugin.arun({"action": "index", "context": context})
+            
+            # INT-3: Also extract entities for Knowledge Graph
+            try:
+                # Need to read the file content to extract entities
+                import aiohttp
+                text_content = ""
+                
+                # If it's a local temp file from media processing
+                if target_file_url.startswith("/tmp") or os.path.exists(target_file_url):
+                    with open(target_file_url, "r", encoding="utf-8") as f:
+                        text_content = f.read()
+                # Otherwise it's a MinIO URL
+                elif target_file_url.startswith("http"):
+                    async with aiohttp.ClientSession() as session:
+                        async with session.get(target_file_url) as resp:
+                            if resp.status == 200:
+                                text_content = await resp.text()
+                
+                if text_content:
+                    # To avoid massive prompt size, we should only do this for the first few KB
+                    # In a real system, you'd process chunks.
+                    preview = text_content[:10000]
+                    # Fire and forget (don't block the HTTP response)
+                    import asyncio
+                    asyncio.create_task(
+                        graph_service.extract_and_store_entities(preview, api_key)
+                    )
+            except Exception as e:
+                logger.error(f"Failed to trigger graph extraction for {file_name}: {e}")
+            
             logger.info(
                 f"RAG index result for '{file_name}': status={result.get('status')}, "
                 f"chunks={result.get('indexed_documents', 0)}"
@@ -484,6 +523,14 @@ Use these tools when the user asks about files or directories on the server.
             return  # Exit early — multi-agent handled everything
 
         # ── Standard single-agent flow ───────────────────────────────────
+        
+        # ── INT-6: Agentic RAG Routing ───────────────────────────────────
+        # Determine if we even need RAG based on intent
+        rag_strategy = "search"
+        if has_rag_files:
+            rag_strategy = await rag_router.classify_intent(message, api_key, provider)
+            logger.info(f"RAG Router strategy for thread {thread_id}: {rag_strategy}")
+            
         user_message = {
             "messages": [HumanMessage(content=message)],
             "has_rag_files": has_rag_files,
@@ -495,6 +542,7 @@ Use these tools when the user asks about files or directories on the server.
             "custom_system_prompt": custom_system_prompt,
             "conversation_summary": conversation_summary,
             "image_files": image_files or {},
+            "rag_strategy": rag_strategy,
         }
 
         if not config:

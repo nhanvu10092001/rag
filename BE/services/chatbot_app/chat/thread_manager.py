@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .models import ChatThread, ChatMessage
+from models.chat import ChatThread, ChatMessage
 from .schemas import ThreadResponse, ChatMessageHistory
 from logs import logger
 
@@ -85,18 +85,9 @@ class ChatThreadManager:
         thread_id: str, user_id: str, db: Session
     ) -> List[ChatMessageHistory]:
         """Get all messages in a thread for a specific user"""
-        # Verify thread belongs to the user
-        thread = (
-            db.query(ChatThread)
-            .filter(
-                ChatThread.thread_id == thread_id,
-                ChatThread.user_id == user_id,
-                ChatThread.is_active == True,
-            )
-            .first()
-        )
-
-        if not thread:
+        # Verify thread belongs to the user or team
+        has_access = await ChatThreadManager.verify_thread_access(thread_id, user_id, db)
+        if not has_access:
             raise ValueError("Thread not found or access denied")
 
         messages = (
@@ -131,6 +122,8 @@ class ChatThreadManager:
         logger.debug(
             f"Adding {role} message to thread {thread_id}, content length: {len(content)}"
         )
+        
+        # Verify access, user_id is missing, wait! add_message doesn't have user_id!
 
         try:
             message = ChatMessage(

@@ -7,7 +7,7 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from const import JWT_SECRET_KEY, JWT_ALGORITHM, JWT_ACCESS_TOKEN_EXPIRE_MINUTES
-from auth.models import Account
+from models.accounts import Account
 
 # Password hashing
 pwd_context = CryptContext(schemes=["argon2", "bcrypt"], deprecated="auto")
