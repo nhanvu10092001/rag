@@ -1,8 +1,8 @@
-# 🚀  — Multi-Service AI Platform
+# 🚀 Multi-Service AI Platform
 
 > RAG Chatbot · Image Processing · Multi-Agent Workflows · MCP Tools
 
- is a production-grade AI platform combining a **Retrieval-Augmented Generation (RAG) chatbot**, **image processing pipelines**, and **multi-agent AI workflows**. Users can upload documents (PDF, Excel, CSV, images, audio), have them indexed into a vector store, and chat with an AI assistant that retrieves contextual answers from those documents.
+A production-grade AI platform combining a **Retrieval-Augmented Generation (RAG) chatbot**, **image processing pipelines**, and **multi-agent AI workflows**. Users can upload documents (PDF, Excel, CSV, images, audio), have them indexed into a vector store, and chat with an AI assistant that retrieves contextual answers from those documents.
 
 ---
 
@@ -25,7 +25,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                         Platform                              │
+│                      Multi-Service AI Platform                      │
 │                                                                     │
 │  ┌──────────┐    REST/SSE     ┌──────────────────────────────────┐  │
 │  │  React   │ ◄──────────── ►│         FastAPI Backend           │  │
